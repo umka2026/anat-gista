@@ -96,7 +96,8 @@
 
   /* ---------- small components ---------- */
   const knowBtn = id => `<button class="know" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">Знаю</button>`;
-  function slot(key, label, opts = {}) {
+  function slot() { return ''; }
+  function slotOld(key, label, opts = {}) {
     const img = LS.get('syn2-img-' + key, null), note = LS.get('syn2-note-' + key, '');
     return `<div class="slot" data-slot="${esc(key)}" data-label="${esc(label)}" data-notes="${opts.notes ? 1 : 0}">
       <div class="lbl"><span>${esc(label)}</span><span><label class="up">＋ ${img ? 'Заменить' : 'Добавить'} картинку<input type="file" accept="image/*" data-act="img"></label>${img ? ' <button class="del" data-act="delimg">Убрать</button>' : ''}</span></div>
@@ -185,12 +186,55 @@
       ${sim ? `<p class="r-empty">Описание с номерами есть у похожего препарата: <a href="#pr/${sim.n}">Препарат ${sim.n}. ${esc(sim.title)}</a></p>` : '<p class="r-empty">Описания с номерами к этому препарату пока нет — пришлите методичку или скриншоты.</p>'}
       ${slot('s' + sp.n, 'Фото препарата')}</article>`;
   }
+  const tapBanner = () => (D.tap || []).length ? `<a class="tapban" href="#tap"><b>🎯 Тыкалка по номерам</b><span>Нажимайте на нужную цифру на фото препарата или электронограммы · ${D.tap.length} снимков, ${D.tap.reduce((a, t) => a + new Set(t.pts.map(p => p.k)).size, 0)} обозначений</span></a>` : '';
+  const TAP = { set: null, q: [], i: 0, ok: 0, done: false, learn: false, ans: null };
+  function tapStart(id) {
+    const sets = id ? D.tap.filter(t => t.id === id) : D.tap;
+    const q = [];
+    sets.forEach(t => { const seen = new Set(); t.pts.forEach(p => { if (!seen.has(p.k)) { seen.add(p.k); q.push({ t, k: p.k, name: p.name }); } }); });
+    Object.assign(TAP, { set: id || 'all', q: shuffle(q), i: 0, ok: 0, done: false, ans: null, wrong: [] });
+  }
+  function viewTap(id) {
+    if (TAP.set !== (id || 'all')) tapStart(id);
+    const sets = `<div class="chiprow tapsets"><a class="fchip" href="#tap" aria-pressed="${!id}">Все снимки</a>${D.tap.map(t => `<a class="fchip" href="#tap/${t.id}" aria-pressed="${id === t.id}">${esc(t.id.startsWith('s') ? 'Препарат ' + t.id.slice(1) : 'ЭМ ' + t.id.slice(1))}</a>`).join('')}</div>`;
+    const top = `<div class="crumbs"><a href="#specimens">Практикум</a></div><h1 class="r-title"><span class="r-n">Практикум</span>Тыкалка по номерам</h1>
+      <p class="sub">Найдите на фото цифру, которой обозначена структура, и нажмите на неё. В режиме «Изучение» нажмите на любую цифру — покажется, что это.</p>
+      ${sets}<div class="tapmodes"><button class="fchip" data-act="tapmode" data-v="0" aria-pressed="${!TAP.learn}">Тест</button><button class="fchip" data-act="tapmode" data-v="1" aria-pressed="${TAP.learn}">Изучение</button></div>`;
+    if (TAP.learn) {
+      const t = D.tap.find(x => x.id === id) || D.tap[0];
+      return `<article class="reader tap">${top}<div class="tapq"><div class="tap-title"><a href="${t.link}">${esc(t.title)}</a></div>
+        <div class="tapbox" data-set="${t.id}"><img src="${t.img}" alt="">${t.pts.map(p => `<i class="hot learn" style="left:${p.x * 100}%;top:${p.y * 100}%"></i>`).join('')}<div class="tapmark" hidden></div></div>
+        <div class="tapinfo" id="tapinfo">Нажмите на цифру на фото.</div>${legList(Object.entries(Object.fromEntries(t.pts.map(p => [p.k, p.name]))).sort((a, b) => a[0].localeCompare(b[0], 'ru', { numeric: true })))}</div></article>`;
+    }
+    if (TAP.i >= TAP.q.length) {
+      return `<article class="reader tap">${top}<div class="tapq"><div class="result-big">${TAP.ok} из ${TAP.q.length}</div>
+        ${TAP.wrong.length ? `<p class="sub">Ошибки:</p><ul>${TAP.wrong.map(w => `<li>${esc(w.name)} — цифра <b>${esc(w.k)}</b> (${esc(w.t.title)})</li>`).join('')}</ul>` : '<p>Без ошибок!</p>'}
+        <button class="btn primary" data-act="tapagain">Ещё раз</button></div></article>`;
+    }
+    const c = TAP.q[TAP.i];
+    return `<article class="reader tap">${top}<div class="tapq"><div class="tap-prog">${TAP.i + 1} из ${TAP.q.length} · верно ${TAP.ok}</div>
+      <div class="tap-ask">Найдите: <b>${esc(c.name)}</b></div><div class="tap-title">${esc(c.t.title)}</div>
+      <div class="tapbox" data-set="${c.t.id}"><img src="${c.t.img}" alt=""><div class="tapmark" hidden></div></div>
+      <div class="tapinfo" id="tapinfo">${TAP.ans ? TAP.ans : 'Нажмите на цифру на фото.'}</div>
+      ${TAP.ans ? `<button class="btn primary" data-act="tapnext">Дальше →</button>` : `<button class="btn" data-act="tapskip">Не знаю — показать</button>`}</div></article>`;
+  }
+  function tapHit(box, ev) {
+    const r = box.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    const t = D.tap.find(s => s.id === box.dataset.set), ar = r.height / r.width;
+    let best = null, bd = 1e9;
+    t.pts.forEach(p => { const d = Math.hypot(p.x - x, (p.y - y) * ar); if (d < bd) { bd = d; best = p; } });
+    return { t, x, y, p: bd < 0.07 ? best : null };
+  }
+  function tapShow(box, pts, cls) {
+    box.querySelectorAll('.hot.mark').forEach(n => n.remove());
+    pts.forEach(([p, c]) => { const i = document.createElement('i'); i.className = 'hot mark ' + c; i.style.left = p.x * 100 + '%'; i.style.top = p.y * 100 + '%'; box.appendChild(i); });
+  }
   const prakRow = p => `<a class="qrow h" href="#pr/${p.n}"><span class="qn">${p.n}</span><span class="qt">${esc(p.title)}<span class="qb"><i class="b-th">Окраска: ${esc(p.stain)}</i>${p.legend.length ? `<i class="b-th">${p.legend.length} обозначений</i>` : ''}${(TESTS['pr-' + p.n] || []).length ? `<i class="b-t">Тест · ${TESTS['pr-' + p.n].length}</i>` : ''}${p.dem ? '<i class="b-no">демонстрационный</i>' : ''}</span></span></a>`;
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><a class="big" href="#s/${s.id}">${esc(s.title)}</a>
-      <div class="sub">Атлас, стр. ${esc(s.atlas)}${s.prak ? ' · <b class="okt">есть описание с номерами</b>' : ''}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}<small>Фото из конспекта: малое и большое увеличение</small></div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}${s.prak ? ' · <a class="okt" href="#s/${s.id}">описание с номерами →</a>' : ''}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}</div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <div class="big">${esc(e.title)}</div>
-      <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
+      ${e.faculty ? `<div style="margin-top:4px"><span class="badge mute">${esc(e.faculty)}</span></div>` : ''}
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
       ${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
       ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${e.photo ? '' : slot('e' + e.number, 'Электронограмма')}</article>`;
@@ -232,7 +276,7 @@
           <div class="sec-title">Экзаменационные вопросы <small>${qs.length}</small></div>
           ${qs.length ? `<div class="qlist">${qs.map(q => qRow(q)).join('')}</div>` : none('По этой теме вопросов анатомии нет.')}
           ${THEORY['unit:' + u.id] ? `<a class="extra-link" href="#x/${u.id}"><b>📖 Дополнительный материал по теме</b><span>${thSrc(THEORY['unit:' + u.id])}</span></a>` : ''}
-          <div class="card"><div class="sec-title">Ваши заметки по анатомии</div>${slot('u-' + u.id + '-a', 'Конспект и картинки', { notes: true })}</div>
+
           <div class="sec-title">Обязательные рисунки <small>${u.draw.length}</small></div>
           ${u.draw.length ? u.draw.map(id => drawCard(items[id])).join('') : none('Для этой темы обязательных рисунков нет.')}
           <div class="sec-title">Практический перечень <small>${u.prac.length}</small></div>
@@ -241,7 +285,7 @@
         <section class="col h"><div class="col-title">Гистология</div>
           <div class="sec-title">Экзаменационные вопросы <small>${hs.length}</small></div>
           ${hs.length ? `<div class="qlist">${hs.map(q => qRow(q)).join('')}</div>` : none('Отдельного вопроса по гистологии в этой теме нет.')}
-          <div class="card"><div class="sec-title">Теория по гистологии</div>${slot('u-' + u.id + '-h', 'Конспект и картинки', { notes: true })}</div>
+
           <div class="sec-title">Гистологические препараты <small>${u.spec.length}</small></div>
           ${u.spec.length ? u.spec.map(id => specCard(items[id])).join('') : none('Препаратов по этой теме нет.')}
           <div class="sec-title">Электронограммы <small>${u.em.length}</small></div>
@@ -283,15 +327,13 @@
   const inBlk = id => ui.blk === 'all' || unitOf[id]?.block.id === ui.blk;
   function viewSpecimens() {
     const list = D.specimens.filter(s => inBlk(s.id) && match(s.n + ' ' + s.title + ' ' + s.atlas));
-    const pr = (D.prak || []).filter(p => match(p.n + ' ' + p.title));
-    return prakNav('specimens') + head('Гистологические препараты', `Препараты к занятиям — с описанием, где что найти, и фото с цифрами. Ниже — экзаменационный список (${D.specimens.length}).`, ['specimens', 'h']) +
-      (pr.length ? `<div class="sec-row"><h2 class="sec-h">Препараты к занятиям · тематический контроль</h2><button class="btn primary" data-act="qtest" data-id="pr-all">Тест по всем препаратам</button></div><div class="qlist prak">${pr.map(prakRow).join('')}</div><h2 class="sec-h">Экзаменационный список</h2>` : '') +
+    return prakNav('specimens') + head('Экзаменационные препараты', `${D.specimens.length} препаратов по списку кафедры: номер, название и номер препарата в атласе.`, ['specimens', 'h']) + tapBanner() +
       filters(blockChips(), searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewElectrons() {
     const list = D.electrons.filter(e => (!ui.exam || e.exam) && inBlk(e.id) && match(e.number + ' ' + e.title));
-    return prakNav('electrons') + head('Электронограммы', `${D.electrons.length} электронограмм, из них экзаменационных ${D.electrons.filter(e => e.exam).length}.`, ['electrons', 'h']) +
-      filters(`<button class="fchip" data-act="exam" aria-pressed="${ui.exam}">Только экзаменационные</button>${blockChips()}`, searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+    return prakNav('electrons') + head('Электронограммы', `${D.electrons.length} экзаменационных электронограмм.`, ['electrons', 'h']) +
+      tapBanner() + filters(`${blockChips()}`, searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewDrawings() {
     const list = D.drawings.filter(d => match(d.title + ' ' + d.section));
@@ -320,6 +362,8 @@
       const q = items[h.slice(2)];
       if (q && (q.kind === 'q' || q.kind === 'h')) { html = viewQuestion(q); tab = q.kind === 'h' ? 'histology' : 'anatomy'; if (q.kind === 'q') ui.sec = D.anatomy.indexOf(q.sec); }
       else { html = viewTopics(); tab = 'topics'; }
+    } else if (h === 'tap' || h.startsWith('tap/')) {
+      html = viewTap(h.slice(4) || null); tab = 'specimens';
     } else if (h.startsWith('pr/')) {
       const p = prakOf(+h.slice(3)); const ex = p && D.specimens.find(s => s.prak === p.n);
       if (p) { html = viewPrak(p, ex); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
@@ -501,7 +545,23 @@
       }
       if (a === 'nextq') { QS.run.i++; return quizNext(); }
     }
+    const tb = e.target.closest('.tapbox');
+    if (tb) {
+      const h = tapHit(tb, e), info = $('#tapinfo');
+      if (TAP.learn) { if (h.p) { tapShow(tb, h.t.pts.filter(q => q.k === h.p.k).map(q => [q, 'ok'])); info.innerHTML = `<b>${esc(h.p.k)}</b> — ${esc(h.p.name)}`; } else info.textContent = 'Нажмите точнее на цифру.'; return; }
+      if (TAP.ans) return;
+      const c = TAP.q[TAP.i]; const right = h.t.pts.filter(q => q.k === c.k);
+      if (!h.p) { info.textContent = 'Нажмите точнее на цифру.'; return; }
+      if (h.p.k === c.k) { TAP.ok++; TAP.ans = `✓ Верно: <b>${esc(c.k)}</b> — ${esc(c.name)}`; tapShow(tb, right.map(q => [q, 'ok'])); }
+      else { TAP.wrong.push(c); TAP.ans = `✗ Это <b>${esc(h.p.k)}</b> — ${esc(h.p.name)}. Правильно: <b>${esc(c.k)}</b>`; tapShow(tb, [...right.map(q => [q, 'ok']), [h.p, 'bad']]); }
+      info.innerHTML = TAP.ans; const sk = $('[data-act="tapskip"]'); if (sk) { sk.outerHTML = `<button class="btn primary" data-act="tapnext">Дальше →</button>`; }
+      return;
+    }
     const t = e.target.closest('[data-act]');
+    if (t && t.dataset.act === 'tapnext') { TAP.i++; TAP.ans = null; return route(); }
+    if (t && t.dataset.act === 'tapskip') { const c = TAP.q[TAP.i]; TAP.wrong.push(c); TAP.ans = `Правильно: <b>${esc(c.k)}</b> — ${esc(c.name)}`; route(); const tb2 = $('.tapbox'); tapShow(tb2, c.t.pts.filter(q => q.k === c.k).map(q => [q, 'ok'])); return; }
+    if (t && t.dataset.act === 'tapagain') { TAP.set = null; return route(); }
+    if (t && t.dataset.act === 'tapmode') { TAP.learn = t.dataset.v === '1'; return route(); }
     if (!t) {
       // tap anywhere on a question card (not on links, buttons, fields or the theory text) opens/closes its theory
       const card = e.target.closest('.card.q');
@@ -583,6 +643,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795890871').then(r => r.json()), fetch('theory.json?v=1795890871').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795890871').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795891221').then(r => r.json()), fetch('theory.json?v=1795891221').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795891221').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();

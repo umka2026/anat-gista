@@ -629,3 +629,19 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .okt { color: var(--ok); font-weight: 700; }
 .r-body.solo { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
 .r-body.solo .r-theory { max-width: none; }
+.tapban { display: flex; flex-direction: column; gap: 3px; margin: 0 0 18px; padding: 16px 20px; border-radius: 18px; background: var(--blue); color: #fff; text-decoration: none; box-shadow: var(--shadow); }
+.tapban b { font-size: 1.1rem; } .tapban span { opacity: .9; font-size: .92rem; }
+.tapban:hover { background: #2259c2; }
+.reader.tap .sub { max-width: 760px; }
+.tapsets { margin: 14px 0 8px; } .tapmodes { display: flex; gap: 8px; margin-bottom: 14px; }
+.tapq { max-width: 980px; }
+.tap-prog { color: var(--muted); font-weight: 600; font-size: .9rem; }
+.tap-ask { font-size: 1.35rem; margin: 6px 0 2px; } .tap-ask b { color: var(--blue); }
+.tap-title { color: var(--muted); margin-bottom: 10px; font-size: .92rem; } .tap-title a { color: var(--muted); }
+.tapbox { position: relative; display: inline-block; max-width: 100%; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--shadow); cursor: crosshair; touch-action: manipulation; user-select: none; }
+.tapbox img { display: block; max-width: 100%; max-height: 72vh; width: auto; height: auto; pointer-events: none; }
+.hot { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; }
+.hot.learn { border: 2px dashed rgba(44,107,224,.55); }
+.hot.ok { border: 3px solid #1f8a55; box-shadow: 0 0 0 4px rgba(31,138,85,.25); }
+.hot.bad { border: 3px solid #d03b2b; box-shadow: 0 0 0 4px rgba(208,59,43,.25); }
+.tapinfo { margin: 12px 0; font-size: 1.05rem; min-height: 1.5em; }
