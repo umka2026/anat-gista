@@ -22,7 +22,8 @@
   const unitOf = {};     // id -> unit
   const blockOf = {};    // unit id -> block
   const units = [];      // flat list
-  const ui = { sec: 0, q: '', exam: false, blk: 'all', hideKnown: false };
+  const ui = { sec: 0, q: '', exam: false, blk: 'all', hideKnown: false, thAll: false };
+  const filters = (chips, search) => `<div class="filters">${search || ''}${chips ? `<div class="chiprow">${chips}</div>` : ''}</div>`;
 
   /* ---------- text helpers ---------- */
   const caps = s => s === s.toUpperCase() && /[А-ЯЁA-Z]/.test(s);
@@ -81,6 +82,9 @@
     }));
   }
   const uTitle = id => unitOf[id]?.title || '';
+  const userImg = key => LS.get('syn2-img-' + key, null);
+  const imgOf = it => it.kind === 's' ? userImg('s' + it.n) : it.kind === 'e' ? userImg('e' + it.number) : it.kind === 'd' ? userImg('d' + it.n) : null;
+  const qImg = (src, alt) => src ? `<div class="q-img"><img src="${esc(src)}" alt="${esc(alt || '')}"></div>` : '';
   const unitLink = id => unitOf[id] ? `<a href="#u-${unitOf[id].id}">${esc(unitOf[id].title)}</a>` : '';
 
   /* ---------- small components ---------- */
@@ -95,7 +99,7 @@
   }
   const thHtml = v => typeof v === 'string' ? v : (v && v.html) || '';
   const thSrc = v => esc((v && typeof v === 'object' && v.src) || 'по методичке LechTeam');
-  const theoryBlock = (id, open) => THEORY[id] ? `<details class="theory" ${open ? 'open' : ''}><summary>Теория <small>${thSrc(THEORY[id])}</small></summary><div class="th">${thHtml(THEORY[id])}</div></details>` : '';
+  const theoryBlock = (id, open) => THEORY[id] ? `<details class="theory" ${open ? 'open' : ''}><summary><span class="th-ic" aria-hidden="true">📖</span><span class="th-t">Теория<small>${thSrc(THEORY[id])}</small></span><span class="th-arr" aria-hidden="true"></span></summary><div class="th">${thHtml(THEORY[id])}</div><button class="btn th-close" data-act="thclose">Свернуть теорию ↑</button></details>` : '';
   const qCard = (q, o = {}) => {
     const p = parts(q.text), cls = q.kind === 'h' ? 'h' : 'a';
     const label = (q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`) + (THEORY[q.id] ? ' · <span class="badge">есть теория</span>' : '');
@@ -103,7 +107,7 @@
       <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${theoryBlock(q.id, o.open)}</article>`;
   };
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
-      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата', { src: `s${s.n}.jpg` })}</article>`;
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <div class="big">${esc(e.title)}</div>
       <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
@@ -174,13 +178,14 @@
     const secs = D.anatomy;
     const list = ui.q ? secs.flatMap(s => s.items).filter(q => match(q.text)) : (ui.sec === -1 ? secs.flatMap(s => s.items) : secs[ui.sec].items);
     return head('Экзаменационные вопросы: анатомия', `Всего ${secs.reduce((a, s) => a + s.items.length, 0)} вопросов. Каждый вопрос разбит на пункты плана ответа.`, ['anatomy', 'a']) +
-      `<div class="filters">${secs.map((s, i) => `<button class="fchip" data-act="sec" data-v="${i}" aria-pressed="${ui.sec === i && !ui.q}">${esc(s.title)} · ${s.items.length}</button>`).join('')}<button class="fchip" data-act="sec" data-v="-1" aria-pressed="${ui.sec === -1 && !ui.q}">Все</button>${searchBox('Поиск по вопросам')}</div>
-      <div class="grid" id="list">${list.map(q => qCard(q, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+      filters(secs.map((s, i) => `<button class="fchip" data-act="sec" data-v="${i}" aria-pressed="${ui.sec === i && !ui.q}">${esc(s.title)} · ${s.items.length}</button>`).join('') + `<button class="fchip" data-act="sec" data-v="-1" aria-pressed="${ui.sec === -1 && !ui.q}">Все</button>`, searchBox('Поиск по вопросам')) +
+      (list.some(q => THEORY[q.id]) ? `<div class="th-all"><button class="fchip" data-act="thall" aria-pressed="${ui.thAll}">${ui.thAll ? 'Свернуть всю теорию' : '📖 Открыть всю теорию'}</button></div>` : '') +
+      `<div class="grid" id="list">${list.map(q => qCard(q, { link: 1, open: ui.thAll })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewHistology() {
     const list = D.histology.filter(h => match(h.text));
     return head('Экзаменационные вопросы: гистология', `${D.histology.length} тем. Под каждой указано, в какой параллельной теме она разобрана.`, ['histology', 'h']) +
-      `<div class="filters">${searchBox('Поиск по темам')}</div><div class="grid" id="list">${list.map(h => qCard(h, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+      filters('', searchBox('Поиск по темам')) + `<div class="grid" id="list">${list.map(h => qCard(h, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   const blockChips = () => `<button class="fchip" data-act="blk" data-v="all" aria-pressed="${ui.blk === 'all'}">Все системы</button>` +
     D.blocks.map(b => `<button class="fchip" data-act="blk" data-v="${b.id}" aria-pressed="${ui.blk === b.id}">${esc(b.short)}</button>`).join('');
@@ -188,27 +193,30 @@
   function viewSpecimens() {
     const list = D.specimens.filter(s => inBlk(s.id) && match(s.n + ' ' + s.title + ' ' + s.atlas));
     return head('Гистологические препараты', `${D.specimens.length} препаратов. Номер, название и страница в атласе. Для каждого есть место под фото.`, ['specimens', 'h']) +
-      `<div class="filters">${blockChips()}${searchBox('Название или номер')}</div><div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+      filters(blockChips(), searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewElectrons() {
     const list = D.electrons.filter(e => (!ui.exam || e.exam) && inBlk(e.id) && match(e.number + ' ' + e.title));
     return head('Электронограммы', `${D.electrons.length} электронограмм, из них экзаменационных ${D.electrons.filter(e => e.exam).length}.`, ['electrons', 'h']) +
-      `<div class="filters"><button class="fchip" data-act="exam" aria-pressed="${ui.exam}">Только экзаменационные</button>${blockChips()}${searchBox('Название или номер')}</div><div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+      filters(`<button class="fchip" data-act="exam" aria-pressed="${ui.exam}">Только экзаменационные</button>${blockChips()}`, searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewDrawings() {
     const list = D.drawings.filter(d => match(d.title + ' ' + d.section));
     const by = {}; list.forEach(d => (by[d.section] ??= []).push(d));
     return head('Обязательные рисунки', `${D.drawings.length} схем, которые нужно уметь нарисовать. Под каждой есть место для вашего рисунка.`, ['drawings', 'a']) +
-      `<div class="filters">${searchBox('Поиск по рисункам')}</div>${Object.entries(by).map(([s, arr]) => `<h2 class="group-title">${esc(s)}</h2><div class="grid">${arr.map(d => drawCard(d, { link: 1 })).join('')}</div>`).join('') || '<div class="empty">Ничего не найдено.</div>'}`;
+      filters('', searchBox('Поиск по рисункам')) + `${Object.entries(by).map(([s, arr]) => `<h2 class="group-title">${esc(s)}</h2><div class="grid">${arr.map(d => drawCard(d, { link: 1 })).join('')}</div>`).join('') || '<div class="empty">Ничего не найдено.</div>'}`;
   }
   function viewPractical() {
     const all = D.practical.flatMap(p => p.items).filter(x => match(x.text) && !(ui.hideKnown && known[x.id]));
     const by = {}; all.forEach(x => (by[x.sec.section] ??= []).push(x.id));
     const total = D.practical.reduce((a, p) => a + p.items.length, 0), k = Object.keys(known).filter(i => items[i]?.kind === 'p').length;
     return head('Практический перечень', `${total} структур, которые нужно уметь найти и показать. Нажмите на структуру, когда уверенно её показываете. Выучено: ${k}.`, ['practical', 'a']) +
-      `<div class="filters"><button class="fchip" data-act="hidek" aria-pressed="${ui.hideKnown}">Скрыть выученные</button>${searchBox('Поиск структуры')}</div>
+      filters(`<button class="fchip" data-act="hidek" aria-pressed="${ui.hideKnown}">Скрыть выученные</button>`, searchBox('Поиск структуры')) + `
       <div class="col a" style="gap:12px">${Object.entries(by).map(([name, ids]) => { const kk = ids.filter(i => known[i]).length; return `<details class="pgroup" ${ui.q ? 'open' : ''}><summary><span>${esc(name)}</span><small>${kk} / ${ids.length}</small></summary><div class="chips">${pChips(ids)}</div></details>`; }).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
+
+  const setStickyTop = () => { const h = $('#top')?.getBoundingClientRect().height || 0; document.documentElement.style.setProperty('--sticky-top', Math.round(h) + 'px'); };
+  window.addEventListener('resize', setStickyTop);
 
   /* ---------- router ---------- */
   function route() {
@@ -228,6 +236,7 @@
     else { html = viewTopics(); tab = 'topics'; }
     app.innerHTML = html;
     $('#tabs').innerHTML = TABS.map(t => `<a class="tab ${t[2]}" href="#${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${t[1]}</a>`).join('');
+    setStickyTop();
     const cur = $('.tab[aria-current]'); cur?.scrollIntoView({ block: 'nearest', inline: 'center' });
     if (!route.keep) window.scrollTo(0, 0);
     route.keep = false;
@@ -242,23 +251,24 @@
   const kindLabel = { q: 'Вопрос по анатомии', h: 'Вопрос по гистологии', s: 'Гистологический препарат', e: 'Электронограмма', d: 'Обязательный рисунок', p: 'Практический перечень' };
   function frontOf(it) {
     if (it.kind === 'q' || it.kind === 'h') return { big: parts(it.text).head, lab: kindLabel[it.kind] + (it.kind === 'q' ? ' · ' + it.sec.title : ''), hint: 'Вспомните план ответа' };
-    if (it.kind === 's') return { big: it.title, lab: kindLabel.s, hint: 'Вспомните номер страницы атласа и тему' };
-    if (it.kind === 'e') return { big: `Электронограмма № ${it.number}`, lab: kindLabel.e, hint: 'Что на ней изображено?' };
+    if (it.kind === 's') return imgOf(it) ? { big: 'Какой препарат на фото?', img: imgOf(it), name: it.title, lab: kindLabel.s, hint: 'Назовите препарат и вспомните, что на нём видно' } : { big: it.title, lab: kindLabel.s, hint: 'Вспомните номер страницы атласа и тему' };
+    if (it.kind === 'e') return { big: `Электронограмма № ${it.number}`, img: imgOf(it), lab: kindLabel.e, hint: 'Что на ней изображено?' };
     if (it.kind === 'd') return { big: it.title, lab: kindLabel.d, hint: 'Нарисуйте по памяти и сверьтесь' };
     return { big: it.text, lab: kindLabel.p + ' · ' + it.sec.section, hint: 'Покажите на препарате или в атласе' };
   }
   function backOf(it) {
     const t = unitOf[it.id] ? `<div class="sub" style="margin-top:10px">Тема: ${esc(unitOf[it.id].title)}</div>` : '';
-    if (it.kind === 'q' || it.kind === 'h') { const p = parts(it.text); return `<div>${p.body || '<div class="sub">Только название темы.</div>'}</div>${t}`; }
-    if (it.kind === 's') return `<div class="q-big">Атлас, стр. ${esc(it.atlas)}</div>${t}`;
+    if (it.kind === 'q' || it.kind === 'h') { const p = parts(it.text); return `<div>${p.body || '<div class="sub">Только название темы.</div>'}</div>${t}${theoryBlock(it.id, true)}`; }
+    if (it.kind === 's') return imgOf(it) ? `<div class="q-big">${esc(it.title)}</div><div class="sub">Атлас, стр. ${esc(it.atlas)}</div>${t}` : `<div class="q-big">Атлас, стр. ${esc(it.atlas)}</div>${t}`;
     if (it.kind === 'e') return `<div class="q-big">${esc(it.title)}</div>${it.exam ? '<span class="badge">экзаменационная</span>' : ''}${t}`;
-    if (it.kind === 'd') return `<div class="sub">${esc(it.section)}</div>${t}`;
+    if (it.kind === 'd') return `<div class="sub">${esc(it.section)}</div>${qImg(imgOf(it), it.title)}${t}`;
     return `<div class="sub">${esc(it.sec.section)}</div>${t}`;
   }
   function mcqOf(it, pool) {
     const mk = (correct, wrongs, q, lab) => { const w = shuffle([...new Set(wrongs)].filter(x => x && x !== correct)).slice(0, 3); if (w.length < 2) return null; return { q, lab, opts: shuffle([{ t: correct, ok: true }, ...w.map(t => ({ t, ok: false }))]) }; };
+    if (it.kind === 's' && imgOf(it)) { const same = D.specimens.filter(s => s !== it && unitOf[s.id]?.block === unitOf[it.id]?.block).map(s => s.title); const r = mk(it.title, [...shuffle(same).slice(0, 3), ...shuffle(D.specimens.map(s => s.title)).slice(0, 4)], 'Какой препарат на фото?', kindLabel.s); if (r) r.img = imgOf(it); return r; }
     if (it.kind === 's') return mk('Стр. ' + it.atlas, D.specimens.map(s => 'Стр. ' + s.atlas), `Препарат «${it.title}». На какой странице атласа?`, kindLabel.s);
-    if (it.kind === 'e') return mk(it.title, D.electrons.map(e => e.title), `Что показано на электронограмме № ${it.number}?`, kindLabel.e);
+    if (it.kind === 'e') { const r = mk(it.title, D.electrons.map(e => e.title), `Что показано на электронограмме № ${it.number}?`, kindLabel.e); if (r) r.img = imgOf(it); return r; }
     const u = unitOf[it.id]; if (!u) return null;
     const near = u.block.units.map(x => x.title), far = units.map(x => x.title);
     const f = frontOf(it);
@@ -296,11 +306,11 @@
     const pct = Math.round(r.i / r.list.length * 100);
     const top = `<div class="q-top"><h2>${esc(QS.spec.title)} · ${r.i + 1} из ${r.list.length}</h2><button class="btn sm" data-q="close">Закрыть</button></div><div class="progress" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>`;
     if (r.cur) {
-      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(r.cur.lab)}</div><div class="q-big">${esc(r.cur.q)}</div>
+      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(r.cur.lab)}</div><div class="q-big">${esc(r.cur.q)}</div>${qImg(r.cur.img, '')}
         <div class="opts">${r.cur.opts.map((o, k) => `<button class="opt" data-q="opt" data-v="${k}"><span class="sub">${k + 1}.</span> ${esc(o.t)}</button>`).join('')}</div><div id="fb"></div></div></div>`;
     } else {
       const f = frontOf(it);
-      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(f.lab)}</div><div class="q-big">${esc(f.big)}</div><div class="sub">${esc(f.hint)}</div>
+      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(f.lab)}</div><div class="q-big">${esc(f.big)}</div>${qImg(f.img, '')}<div class="sub">${esc(f.hint)}</div>
         <div id="back" hidden class="q-back">${backOf(it)}</div>
         <div class="q-actions" id="acts"><button class="btn primary" data-q="reveal">Показать ответ</button></div></div></div>`;
     }
@@ -316,7 +326,7 @@
     const r = QS.run, n = r.list.length, pct = Math.round(r.ok / n * 100);
     quizEl().innerHTML = `<div class="q-wrap"><div class="q-top"><h2>Результат · ${esc(QS.spec.title)}</h2><button class="btn sm" data-q="close">Закрыть</button></div>
       <div class="q-card"><div class="result-big">${r.ok} из ${n}</div><p class="sub">${pct}% верно${QS.mode === 'cards' ? '. Отмеченные «знаю» сохранены.' : '.'}</p>
-      ${r.bad.length ? `<h3 style="margin-top:16px">Над чем поработать</h3><ol class="wrong-list">${r.bad.map(i => `<li>${esc(frontOf(i).big)}${unitOf[i.id] ? ` <span class="sub">— ${esc(unitOf[i.id].title)}</span>` : ''}</li>`).join('')}</ol>` : '<p><b>Ошибок нет.</b></p>'}
+      ${r.bad.length ? `<h3 style="margin-top:16px">Над чем поработать</h3><ol class="wrong-list">${r.bad.map(i => `<li>${esc(frontOf(i).name || frontOf(i).big)}${unitOf[i.id] ? ` <span class="sub">— ${esc(unitOf[i.id].title)}</span>` : ''}</li>`).join('')}</ol>` : '<p><b>Ошибок нет.</b></p>'}
       <div class="q-actions">${r.bad.length ? '<button class="btn primary" data-q="retry">Повторить ошибки</button>' : ''}<button class="btn" data-q="again">Ещё раз</button><button class="btn" data-q="setup">Настройки</button><button class="btn" data-q="close">Закрыть</button></div></div></div>`;
   }
   function openQuiz(spec) {
@@ -328,7 +338,7 @@
     const mk = (title, arr, groups, groupOf) => ({ id, title, items: arr, groups, groupOf });
     if (id === 'anatomy') return mk('Вопросы по анатомии', D.anatomy.flatMap(s => s.items), D.anatomy.map(s => ({ key: 's' + s.id, label: s.title })), i => 's' + i.sec.id);
     if (id === 'histology') return mk('Вопросы по гистологии', D.histology);
-    if (id === 'specimens') return mk('Гистологические препараты', D.specimens, D.blocks.map(b => ({ key: b.id, label: b.short })), i => unitOf[i.id]?.block.id);
+    if (id === 'specimens') return mk('Гистологические препараты', D.specimens, [{ key: 'photo', label: 'Только с фото' }, ...D.blocks.map(b => ({ key: b.id, label: b.short }))], i => QS.scope === 'photo' ? (imgOf(i) ? 'photo' : null) : unitOf[i.id]?.block.id);
     if (id === 'electrons') return mk('Электронограммы', D.electrons, [{ key: 'exam', label: 'Только экзаменационные' }, ...D.blocks.map(b => ({ key: b.id, label: b.short }))], i => null);
     if (id === 'drawings') return mk('Обязательные рисунки', D.drawings, [...new Set(D.drawings.map(d => d.section))].map(s => ({ key: s, label: s })), i => i.section);
     return mk('Практический перечень', D.practical.flatMap(p => p.items), D.practical.map(p => ({ key: p.id, label: p.section })), i => i.sec.id);
@@ -336,7 +346,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img, .slot img');
+    const im = e.target.closest('.th img, .slot img, .q-img img');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
@@ -360,11 +370,21 @@
       }
       if (a === 'nextq') { QS.run.i++; return quizNext(); }
     }
-    const t = e.target.closest('[data-act]'); if (!t) return;
+    const t = e.target.closest('[data-act]');
+    if (!t) {
+      // tap anywhere on a question card (not on links, buttons, fields or the theory text) opens/closes its theory
+      const card = e.target.closest('.card.q');
+      if (card && !e.target.closest('a, button, input, textarea, label, summary, .th') && !getSelection().toString()) {
+        const d = $('details.theory', card); if (d) d.open = !d.open;
+      }
+      return;
+    }
     const act = t.dataset.act, id = t.dataset.id;
+    if (act === 'thclose') { t.closest('details.theory').open = false; return; }
+    if (act === 'thall') { ui.thAll = !ui.thAll; return rerender(); }
     if (act === 'know') { known[id] = !known[id]; if (!known[id]) delete known[id]; LS.set('syn2-known', known); t.setAttribute('aria-pressed', !!known[id]); const g = t.closest('.pgroup'); if (g) { const ch = $$('.pchip', g); $('small', g).textContent = `${ch.filter(c => known[c.dataset.id]).length} / ${ch.length}`; } return; }
     if (act === 'done') { done[id] = !done[id]; if (!done[id]) delete done[id]; LS.set('syn2-done', done); return rerender(); }
-    if (act === 'sec') { ui.sec = Number(t.dataset.v); ui.q = ''; return rerender(); }
+    if (act === 'sec') { ui.sec = Number(t.dataset.v); ui.q = ''; ui.thAll = false; return rerender(); }
     if (act === 'blk') { ui.blk = t.dataset.v; return rerender(); }
     if (act === 'exam') { ui.exam = !ui.exam; return rerender(); }
     if (act === 'hidek') { ui.hideKnown = !ui.hideKnown; return rerender(); }
@@ -411,6 +431,11 @@
     else if (e.key === ' ' || e.key === 'Enter') { const b = $('[data-q="reveal"]'); if (b) { e.preventDefault(); b.click(); } }
     else if (e.key === '1') $('[data-q="no"]')?.click(); else if (e.key === '2') $('[data-q="yes"]')?.click();
   });
+  // after collapsing a long theory, bring its question back into view
+  document.addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches || !d.matches('details.theory') || d.open) return;
+    const c = d.closest('.card, .q-card') || d; if (c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' });
+  }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
   Promise.all([fetch('data.json').then(r => r.json()), fetch('theory.json').then(r => r.json()).catch(() => ({}))]).then(([d, t]) => { D = d; THEORY = t; index(); route(); })

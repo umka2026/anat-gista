@@ -65,10 +65,12 @@ h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; margin: 0; }
 .btn.sm { min-height: 38px; padding: 6px 12px; font-size: .9rem; }
 
 /* filters */
-.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; align-items: center; }
+.filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.chiprow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.th-all { margin: -6px 0 14px; }
 .fchip { border: 1px solid var(--line); background: var(--surface); padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: .92rem; min-height: 38px; }
 .fchip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.search { flex: 1 1 220px; max-width: 360px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 14px; min-height: 44px; }
+.search { width: 100%; max-width: 420px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 14px; min-height: 44px; }
 
 /* topics: tree + unit */
 .topics { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -202,13 +204,31 @@ details.src summary { cursor: pointer; font-weight: 600; }
   .q-card { padding: 18px; }
   .q-big { font-size: 1.25rem; }
   .grid { grid-template-columns: minmax(0, 1fr); }
+  .search { max-width: none; }
+  .chiprow { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chiprow::-webkit-scrollbar { display: none; }
+  .chiprow .fchip { flex: none; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* theory */
-details.theory { margin-top: 14px; border-top: 2px solid var(--line); padding-top: 10px; }
-details.theory > summary { cursor: pointer; font-weight: 800; font-size: 1.05rem; padding: 6px 0; min-height: 40px; }
-details.theory > summary small { font-weight: 600; color: var(--muted); font-size: .8rem; margin-left: 6px; }
+details.theory { margin-top: 14px; }
+details.theory > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; padding: 12px 14px; min-height: 52px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); user-select: none; -webkit-tap-highlight-color: transparent; }
+details.theory > summary::-webkit-details-marker { display: none; }
+details.theory > summary:hover { border-color: var(--muted); }
+details.theory > summary .th-t { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+details.theory > summary small { font-weight: 600; color: var(--muted); font-size: .8rem; }
+details.theory > summary .th-arr::after { content: "Открыть ▾"; font-size: .85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+details.theory[open] > summary .th-arr::after { content: "Свернуть ▴"; }
+details.theory[open] > summary { position: sticky; top: calc(var(--sticky-top, 58px) + env(safe-area-inset-top, 0px)); z-index: 5; box-shadow: var(--shadow); }
+details.theory > .th { padding: 4px 2px 0; }
+.th-close { width: 100%; margin-top: 14px; justify-content: center; }
+.card.q:has(details.theory) { cursor: pointer; }
+.card.q:has(details.theory) .th { cursor: auto; }
+.q-img { margin: 10px 0 14px; background: #0c1520; border-radius: 12px; overflow: hidden; display: flex; justify-content: center; }
+.q-img img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; cursor: zoom-in; }
+.q-back details.theory > summary { position: static; }
+@media (max-width: 600px) { details.theory[open] > summary small { display: none; } details.theory > summary { padding: 10px 12px; } }
 .th { overflow-wrap: anywhere; }
 .th h4 { font-size: 1.1rem; font-weight: 800; margin: 20px 0 8px; }
 .th h4:first-child { margin-top: 8px; }
@@ -233,3 +253,5 @@ details.gloss > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .lb[hidden] { display: none; }
 .lb img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; border-radius: 8px; }
 @media (max-width: 600px) { .term { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+.card, .q-card { scroll-margin-top: calc(var(--sticky-top, 58px) + 10px); }
