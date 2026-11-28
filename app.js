@@ -90,7 +90,7 @@
   const testsOf = id => (TESTS[id] || []).map((_, i) => items[id + '#' + i]);
   const qName = id => { const q = items[id]; return q ? parts(q.text).head : ''; };
   const userImg = key => LS.get('syn2-img-' + key, null);
-  const imgOf = it => it.kind === 's' ? userImg('s' + it.n) : it.kind === 'e' ? userImg('e' + it.number) : it.kind === 'd' ? userImg('d' + it.n) : null;
+  const imgOf = it => it.kind === 's' ? (userImg('s' + it.n) || (it.photos || [])[0]) : it.kind === 'e' ? (userImg('e' + it.number) || it.photo) : it.kind === 'd' ? userImg('d' + it.n) : null;
   const qImg = (src, alt) => src ? `<div class="q-img"><img src="${esc(src)}" alt="${esc(alt || '')}"></div>` : '';
   const unitLink = id => unitOf[id] ? `<a href="#u-${unitOf[id].id}">${esc(unitOf[id].title)}</a>` : '';
 
@@ -160,12 +160,13 @@
       <h1 class="r-title">${esc(title)}</h1>${body}${extra || ''}</article>`.replace(/ loading="lazy"/g, '');
   }
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
-      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}<small>Фото из конспекта: малое и большое увеличение</small></div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <div class="big">${esc(e.title)}</div>
       <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
-      ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${slot('e' + e.number, 'Электронограмма')}</article>`;
+      ${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div><details class="src"><summary>Расшифровка цифр</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
+      ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${e.photo ? '' : slot('e' + e.number, 'Электронограмма')}</article>`;
   const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
   const pChips = (ids) => ids.map(id => `<button class="pchip" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">${esc(items[id].text)}</button>`).join('');
@@ -324,8 +325,9 @@
   function buildToc() {
     const toc = $('#toc'); if (!toc) return;
     let hs = $$('.r-theory .th h4, .r-theory .th h5:not(.part)');
-    if (hs.length < 3) return;
-    if (hs.length > 40) hs = hs.filter(h => h.tagName === 'H4');
+    if (hs.length < 2) return;
+    if (hs.length > 40 || hs.filter(h => h.tagName === 'H4').length >= 3) hs = hs.filter(h => h.tagName === 'H4');
+    hs = hs.filter(h => h.textContent.trim().length > 3);
     const nice = t => { t = t.replace(/\s*\[.*?\]\s*$/, '').trim(); return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; };
     $('ol', toc).innerHTML = hs.map((h, i) => { h.id = 'h' + i; return `<li class="${h.tagName === 'H5' ? 'sub' : ''}"><a href="#" data-act="toc" data-v="h${i}">${esc(nice(h.textContent))}</a></li>`; }).join('');
     toc.hidden = false;
@@ -360,7 +362,7 @@
     const mk = (correct, wrongs, q, lab) => { const w = shuffle([...new Set(wrongs)].filter(x => x && x !== correct)).slice(0, 3); if (w.length < 2) return null; return { q, lab, opts: shuffle([{ t: correct, ok: true }, ...w.map(t => ({ t, ok: false }))]) }; };
     if (it.kind === 's' && imgOf(it)) { const same = D.specimens.filter(s => s !== it && unitOf[s.id]?.block === unitOf[it.id]?.block).map(s => s.title); const r = mk(it.title, [...shuffle(same).slice(0, 3), ...shuffle(D.specimens.map(s => s.title)).slice(0, 4)], 'Какой препарат на фото?', kindLabel.s); if (r) r.img = imgOf(it); return r; }
     if (it.kind === 's') return mk('Стр. ' + it.atlas, D.specimens.map(s => 'Стр. ' + s.atlas), `Препарат «${it.title}». На какой странице атласа?`, kindLabel.s);
-    if (it.kind === 'e') { const r = mk(it.title, D.electrons.map(e => e.title), `Что показано на электронограмме № ${it.number}?`, kindLabel.e); if (r) r.img = imgOf(it); return r; }
+    if (it.kind === 'e') { const r = mk(it.title, D.electrons.map(e => e.title), imgOf(it) ? 'Что показано на электронограмме?' : `Что показано на электронограмме № ${it.number}?`, kindLabel.e); if (r) r.img = imgOf(it); return r; }
     const u = unitOf[it.id]; if (!u) return null;
     const near = u.block.units.map(x => x.title), far = units.map(x => x.title);
     const f = frontOf(it);
@@ -440,7 +442,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img, .slot img, .q-img img');
+    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
@@ -546,6 +548,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795867651').then(r => r.json()), fetch('theory.json?v=1795867651').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795867651').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795868057').then(r => r.json()), fetch('theory.json?v=1795868057').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795868057').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();

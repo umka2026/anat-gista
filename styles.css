@@ -604,3 +604,9 @@ h1, h2, h3 { font-family: var(--font); font-weight: 800; color: var(--ink); lett
   .r-theory, .r-plan, .qrow { box-shadow: none; padding: 0; }
   .th .fig img { max-height: 110mm; }
 }
+.ref { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.ref img { width: 100%; height: auto; max-height: 420px; object-fit: contain; border-radius: 12px; background: #f1f3f6; cursor: zoom-in; }
+.ref small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-radius: 8px; cursor: zoom-in; }
+.th .tablefig.wide img { max-height: none; width: 100% !important; }
+.th h4.sub4 { font-size: 1.15rem; margin-top: 26px; color: var(--blue); }
