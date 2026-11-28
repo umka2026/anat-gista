@@ -160,6 +160,9 @@
       <span class="sub">В окне печати выберите «Сохранить как PDF», чтобы получить файл.</span></div>
       <h1 class="r-title">${esc(title)}</h1>${body}${extra || ''}</article>`.replace(/ loading="lazy"/g, '');
   }
+  const sheetOf = (k, n) => D.sheets && D.sheets[k] && D.sheets[k][String(n)];
+  const sheetHtml = grids => grids.map(g => `<div class="sheet" style="grid-template-columns:${g.cols.map(w => w + 'fr').join(' ')}">${g.cells.map(c => `<div class="sh-c${c.img ? ' sh-i' : ''}${c.leg ? ' sh-leg' : ''}" style="grid-column:${c.c[0]}/${c.c[1]};grid-row:${c.r[0]}/${c.r[1]}${c.bg ? ';background:' + c.bg : ''}">${c.img ? `<img src="${c.img}" width="${c.wh[0]}" height="${c.wh[1]}" loading="lazy" alt="">` : c.html}</div>`).join('')}</div>`).join('');
+  const sheetImg = grids => { for (const g of grids) for (const c of g.cells) if (c.img) return c.img; return null; };
   const prakOf = n => (D.prak || []).find(p => p.n === n);
   const legList = leg => leg && leg.length ? `<ol class="mlegend">${leg.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ol>` : '';
   const prakBody = p => {
@@ -171,9 +174,9 @@
     const nt = (TESTS['pr-' + p.n] || []).length;
     return `<article class="reader h"><div class="crumbs"><a href="#specimens">Практикум · Препараты</a></div>
       <h1 class="r-title"><span class="r-n">Препарат ${p.n}${p.dem ? ' (демонстрационный)' : ''}${exam ? ` · экзаменационный № ${exam.n}, атлас стр. ${esc(exam.atlas)}` : ''}</span>${esc(p.title)}</h1>
-      <div class="r-actions">${nt ? `<button class="btn primary" data-act="qtest" data-id="pr-${p.n}">✓ Тест <small>${nt} ${plural(nt, 'вопрос', 'вопроса', 'вопросов')}</small></button>` : ''}<button class="btn" data-act="print">⎙ Распечатать / PDF</button>${exam ? knowBtn(exam.id) : ''}</div>
-      <div class="r-body solo"><section class="r-theory"><div class="stain"><b>Окраска:</b> ${esc(p.stain || '—')}</div><div class="th">${prakBody(p)}</div>
-      ${p.legend.length ? `<h4 class="lg-h">Обозначения</h4>${legList(p.legend)}` : ''}<p class="srcnote">Источник: методические указания кафедры гистологии (ПИМУ)</p></section></div>
+      <div class="r-actions">${nt ? `<button class="btn primary" data-act="qtest" data-id="pr-${p.n}">✓ Тест <small>${nt} ${plural(nt, 'вопрос', 'вопроса', 'вопросов')}</small></button>` : ''}${exam && (D.tap || []).some(t => t.id === exam.id) ? `<a class="btn" href="#tap/${exam.id}">🎯 Тыкалка</a>` : ''}<button class="btn" data-act="print">⎙ Распечатать / PDF</button>${exam ? knowBtn(exam.id) : ''}</div>
+      ${sheetOf('p', p.n) ? `<div class="sheets">${sheetHtml(sheetOf('p', p.n))}</div><div class="r-body solo"><section class="r-theory">` : `<div class="r-body solo"><section class="r-theory"><div class="stain"><b>Окраска:</b> ${esc(p.stain || '—')}</div><div class="th">${prakBody(p)}</div>
+      ${p.legend.length ? `<h4 class="lg-h">Обозначения</h4>${legList(p.legend)}` : ''}`}<p class="srcnote">Источник: методические указания кафедры гистологии (ПИМУ)</p></section></div>
       ${exam ? slot('s' + exam.n, 'Своё фото') : ''}</article>`;
   }
   function viewSpec(sp) {
@@ -185,6 +188,14 @@
       ${(sp.photos || []).length ? `<div class="ref">${sp.photos.map(f => `<img src="${f}" alt="${esc(sp.title)}">`).join('')}</div>` : ''}
       ${sim ? `<p class="r-empty">Описание с номерами есть у похожего препарата: <a href="#pr/${sim.n}">Препарат ${sim.n}. ${esc(sim.title)}</a></p>` : '<p class="r-empty">Описания с номерами к этому препарату пока нет — пришлите методичку или скриншоты.</p>'}
       ${slot('s' + sp.n, 'Фото препарата')}</article>`;
+  }
+  function viewEm(e) {
+    const sh = sheetOf('e', e.number);
+    return `<article class="reader h"><div class="crumbs"><a href="#electrons">Практикум · Электронограммы</a></div>
+      <h1 class="r-title"><span class="r-n">Электронограмма № ${e.number}</span>${esc(e.title)}</h1>
+      <div class="r-actions">${(D.tap || []).some(t => t.id === e.id) ? `<a class="btn primary" href="#tap/${e.id}">🎯 Тыкалка</a>` : ''}<button class="btn" data-act="print">⎙ Распечатать / PDF</button>${knowBtn(e.id)}</div>
+      ${sh ? `<div class="sheets">${sheetHtml(sh)}</div>` : `${e.photo ? `<div class="ref"><img src="${e.photo}" alt=""></div>` : ''}${e.leg ? `<h4 class="lg-h">Обозначения</h4>${legList(e.leg)}` : ''}${e.how ? `<p class="how">${esc(e.how)}</p>` : ''}${e.legend ? `<img class="leg" src="${e.legend}" alt="">` : ''}`}
+      ${e.source ? `<p class="srcnote">Источник: ${esc(e.source)}</p>` : ''}</article>`;
   }
   const tapBanner = () => (D.tap || []).length ? `<a class="tapban" href="#tap"><b>🎯 Тыкалка по номерам</b><span>Нажимайте на нужную цифру на фото препарата или электронограммы · ${D.tap.length} снимков, ${D.tap.reduce((a, t) => a + new Set(t.pts.map(p => p.k)).size, 0)} обозначений</span></a>` : '';
   const TAP = { set: null, q: [], i: 0, ok: 0, done: false, learn: false, ans: null };
@@ -233,11 +244,11 @@
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><a class="big" href="#s/${s.id}">${esc(s.title)}</a>
       <div class="sub">Атлас, стр. ${esc(s.atlas)}${s.prak ? ' · <a class="okt" href="#s/${s.id}">описание с номерами →</a>' : ''}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}</div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
-      <div class="big">${esc(e.title)}</div>
+      <a class="big" href="#em/${e.number}">${esc(e.title)}</a>${sheetOf('e', e.number) ? `<div class="sub"><a class="okt" href="#em/${e.number}">разбор как в методичке →</a></div>` : ''}
       ${e.faculty ? `<div style="margin-top:4px"><span class="badge mute">${esc(e.faculty)}</span></div>` : ''}
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
-      ${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
-      ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${e.photo ? '' : slot('e' + e.number, 'Электронограмма')}</article>`;
+      ${!e.photo && sheetOf('e', e.number) ? `<div class="ref"><img src="${sheetImg(sheetOf('e', e.number))}" alt="${esc(e.title)}" loading="lazy"></div>` : ''}${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
+      ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}</article>`;
   const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
   const pChips = (ids) => ids.map(id => `<button class="pchip" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">${esc(items[id].text)}</button>`).join('');
@@ -367,6 +378,10 @@
     } else if (h.startsWith('pr/')) {
       const p = prakOf(+h.slice(3)); const ex = p && D.specimens.find(s => s.prak === p.n);
       if (p) { html = viewPrak(p, ex); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
+    } else if (h.startsWith('em/')) {
+      const e = items['e' + h.slice(3)];
+      if (e && e.kind === 'e') html = viewEm(e); else html = viewElectrons();
+      tab = 'electrons';
     } else if (h.startsWith('s/')) {
       const sp = items[h.slice(2)];
       if (sp && sp.kind === 's') { html = viewSpec(sp); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
@@ -521,7 +536,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg');
+    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg, .sheet img');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
@@ -644,6 +659,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795891857').then(r => r.json()), fetch('theory.json?v=1795891857').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795891857').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795892713').then(r => r.json()), fetch('theory.json?v=1795892713').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795892713').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
