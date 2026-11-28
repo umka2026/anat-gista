@@ -87,8 +87,8 @@
     }));
   }
   const uTitle = id => unitOf[id]?.title || '';
-  const testsOf = id => (TESTS[id] || []).map((_, i) => items[id + '#' + i]);
-  const qName = id => { const q = items[id]; return q ? parts(q.text).head : ''; };
+  const testsOf = id => id === 'pr-all' ? Object.keys(TESTS).filter(k => k.startsWith('pr-')).flatMap(k => testsOf(k)) : (TESTS[id] || []).map((_, i) => items[id + '#' + i]);
+  const qName = id => { if (id === 'pr-all') return 'Препараты к занятиям'; if (id.startsWith('pr-')) { const p = prakOf(+id.slice(3)); return p ? `Препарат ${p.n}. ${p.title}` : ''; } const q = items[id]; return q ? parts(q.text).head : ''; };
   const userImg = key => LS.get('syn2-img-' + key, null);
   const imgOf = it => it.kind === 's' ? (userImg('s' + it.n) || (it.photos || [])[0]) : it.kind === 'e' ? (userImg('e' + it.number) || it.photo) : it.kind === 'd' ? userImg('d' + it.n) : null;
   const qImg = (src, alt) => src ? `<div class="q-img"><img src="${esc(src)}" alt="${esc(alt || '')}"></div>` : '';
@@ -159,13 +159,40 @@
       <span class="sub">В окне печати выберите «Сохранить как PDF», чтобы получить файл.</span></div>
       <h1 class="r-title">${esc(title)}</h1>${body}${extra || ''}</article>`.replace(/ loading="lazy"/g, '');
   }
-  const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
-      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}<small>Фото из конспекта: малое и большое увеличение</small></div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
+  const prakOf = n => (D.prak || []).find(p => p.n === n);
+  const legList = leg => leg && leg.length ? `<ol class="mlegend">${leg.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ol>` : '';
+  const prakBody = p => {
+    const lastImg = p.blocks.map(b => b[0]).lastIndexOf('img');
+    return p.blocks.map((b, i) => b[0] === 'p' ? `<p>${esc(b[1]).replace(/\((\d+(?:\.\d+)*(?:,\s*\d+(?:\.\d+)*)*)\)/g, '(<b class="numref">$1</b>)')}</p>`
+      : `<figure class="fig photo"><img src="${b[1]}" alt="${esc(b[2])}" loading="lazy"><figcaption>${esc(b[2])}</figcaption>${i === lastImg && p.legend.length ? `<div class="fig-leg"><div class="fl-h">Обозначения на фото</div>${legList(p.legend)}</div>` : ''}</figure>`).join('');
+  };
+  function viewPrak(p, exam) {
+    const nt = (TESTS['pr-' + p.n] || []).length;
+    return `<article class="reader h"><div class="crumbs"><a href="#specimens">Практикум · Препараты</a></div>
+      <h1 class="r-title"><span class="r-n">Препарат ${p.n}${p.dem ? ' (демонстрационный)' : ''}${exam ? ` · экзаменационный № ${exam.n}, атлас стр. ${esc(exam.atlas)}` : ''}</span>${esc(p.title)}</h1>
+      <div class="r-actions">${nt ? `<button class="btn primary" data-act="qtest" data-id="pr-${p.n}">✓ Тест <small>${nt} ${plural(nt, 'вопрос', 'вопроса', 'вопросов')}</small></button>` : ''}<button class="btn" data-act="print">⎙ Распечатать / PDF</button>${exam ? knowBtn(exam.id) : ''}</div>
+      <div class="r-body solo"><section class="r-theory"><div class="stain"><b>Окраска:</b> ${esc(p.stain || '—')}</div><div class="th">${prakBody(p)}</div>
+      ${p.legend.length ? `<h4 class="lg-h">Обозначения</h4>${legList(p.legend)}` : ''}<p class="srcnote">Источник: методические указания кафедры гистологии (ПИМУ)</p></section></div>
+      ${exam ? slot('s' + exam.n, 'Своё фото') : ''}</article>`;
+  }
+  function viewSpec(sp) {
+    if (sp.prak && prakOf(sp.prak)) return viewPrak(prakOf(sp.prak), sp);
+    const sim = sp.prakSimilar && prakOf(sp.prakSimilar);
+    return `<article class="reader h"><div class="crumbs"><a href="#specimens">Практикум · Препараты</a></div>
+      <h1 class="r-title"><span class="r-n">Экзаменационный препарат № ${sp.n} · атлас стр. ${esc(sp.atlas)}</span>${esc(sp.title)}</h1>
+      <div class="r-actions">${knowBtn(sp.id)}</div>
+      ${(sp.photos || []).length ? `<div class="ref">${sp.photos.map(f => `<img src="${f}" alt="${esc(sp.title)}">`).join('')}</div>` : ''}
+      ${sim ? `<p class="r-empty">Описание с номерами есть у похожего препарата: <a href="#pr/${sim.n}">Препарат ${sim.n}. ${esc(sim.title)}</a></p>` : '<p class="r-empty">Описания с номерами к этому препарату пока нет — пришлите методичку или скриншоты.</p>'}
+      ${slot('s' + sp.n, 'Фото препарата')}</article>`;
+  }
+  const prakRow = p => `<a class="qrow h" href="#pr/${p.n}"><span class="qn">${p.n}</span><span class="qt">${esc(p.title)}<span class="qb"><i class="b-th">Окраска: ${esc(p.stain)}</i>${p.legend.length ? `<i class="b-th">${p.legend.length} обозначений</i>` : ''}${(TESTS['pr-' + p.n] || []).length ? `<i class="b-t">Тест · ${TESTS['pr-' + p.n].length}</i>` : ''}${p.dem ? '<i class="b-no">демонстрационный</i>' : ''}</span></span></a>`;
+  const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><a class="big" href="#s/${s.id}">${esc(s.title)}</a>
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}${s.prak ? ' · <b class="okt">есть описание с номерами</b>' : ''}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}<small>Фото из конспекта: малое и большое увеличение</small></div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <div class="big">${esc(e.title)}</div>
       <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
-      ${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div><details class="src"><summary>Расшифровка цифр</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
+      ${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
       ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${e.photo ? '' : slot('e' + e.number, 'Электронограмма')}</article>`;
   const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
@@ -256,7 +283,9 @@
   const inBlk = id => ui.blk === 'all' || unitOf[id]?.block.id === ui.blk;
   function viewSpecimens() {
     const list = D.specimens.filter(s => inBlk(s.id) && match(s.n + ' ' + s.title + ' ' + s.atlas));
-    return prakNav('specimens') + head('Гистологические препараты', `${D.specimens.length} препаратов. Номер, название и страница в атласе. Для каждого есть место под фото.`, ['specimens', 'h']) +
+    const pr = (D.prak || []).filter(p => match(p.n + ' ' + p.title));
+    return prakNav('specimens') + head('Гистологические препараты', `Препараты к занятиям — с описанием, где что найти, и фото с цифрами. Ниже — экзаменационный список (${D.specimens.length}).`, ['specimens', 'h']) +
+      (pr.length ? `<div class="sec-row"><h2 class="sec-h">Препараты к занятиям · тематический контроль</h2><button class="btn primary" data-act="qtest" data-id="pr-all">Тест по всем препаратам</button></div><div class="qlist prak">${pr.map(prakRow).join('')}</div><h2 class="sec-h">Экзаменационный список</h2>` : '') +
       filters(blockChips(), searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewElectrons() {
@@ -291,6 +320,12 @@
       const q = items[h.slice(2)];
       if (q && (q.kind === 'q' || q.kind === 'h')) { html = viewQuestion(q); tab = q.kind === 'h' ? 'histology' : 'anatomy'; if (q.kind === 'q') ui.sec = D.anatomy.indexOf(q.sec); }
       else { html = viewTopics(); tab = 'topics'; }
+    } else if (h.startsWith('pr/')) {
+      const p = prakOf(+h.slice(3)); const ex = p && D.specimens.find(s => s.prak === p.n);
+      if (p) { html = viewPrak(p, ex); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
+    } else if (h.startsWith('s/')) {
+      const sp = items[h.slice(2)];
+      if (sp && sp.kind === 's') { html = viewSpec(sp); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
     } else if (h.startsWith('x/')) {
       const u = units.find(x => x.id === h.slice(2));
       if (u && THEORY['unit:' + u.id]) { html = viewExtra(u); tab = 'topics'; } else { html = viewTopics(); tab = 'topics'; }
@@ -548,6 +583,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795868057').then(r => r.json()), fetch('theory.json?v=1795868057').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795868057').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795890631').then(r => r.json()), fetch('theory.json?v=1795890631').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795890631').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
