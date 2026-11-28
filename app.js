@@ -138,6 +138,7 @@
         <button class="btn" data-act="print">⎙ Распечатать / PDF</button>
         <button class="btn know-btn" data-act="know" data-id="${q.id}" aria-pressed="${!!known[q.id]}">${known[q.id] ? '✓ Знаю' : 'Отметить «знаю»'}</button>
       </div>
+      <section class="r-exam"><div class="r-exam-h">Экзаменационный вопрос ${q.kind === 'h' ? 'по гистологии' : 'по анатомии'} № ${q.n} — формулировка из списка кафедры</div><p>${esc(q.text)}</p></section>
       ${p.body ? `<section class="r-plan"><h2>План ответа</h2>${p.body}</section>` : ''}
       ${th ? `<div class="r-body"><aside class="toc" id="toc" hidden><details open><summary>Содержание</summary><ol></ol></details></aside>
         <section class="r-theory"><div class="r-src">Теория · ${thSrc(th)}</div><div class="th">${thHtml(th)}</div></section></div>`
@@ -266,12 +267,20 @@
     return `<nav class="tree" aria-label="Темы">${D.blocks.map(b => `<details class="tb" ${b === blockOf[cur] || !cur ? 'open' : ''}><summary>${esc(b.title)}<span class="cnt">${doneCount(b)}/${b.units.length}</span></summary>
       ${b.units.map(u => `<a class="ul ${done[u.id] ? 'done' : ''}" href="#u-${u.id}" ${u.id === cur ? 'aria-current="page"' : ''}><span class="dot">${done[u.id] ? '✓' : ''}</span><span>${esc(u.title)}</span></a>`).join('')}</details>`).join('')}</nav>`;
   }
+  const progBox = (ids, label) => {
+    const n = ids.length, k = ids.filter(id => known[id]).length, pct = n ? Math.round(k / n * 100) : 0;
+    return `<div class="qprog"><div class="qprog-t"><span>${label || 'Изучено вопросов'}: <b>${k}</b> из ${n}</span><span class="qprog-left">${n - k ? `осталось ${n - k}` : 'всё изучено ✓'}</span></div><div class="progress"><i style="width:${pct}%"></i></div></div>`;
+  };
+  const shortQ = q => { const h = parts(q.text).head; return h.length > 90 ? h.slice(0, 88).replace(/\s+\S*$/, '') + '…' : h; };
   function viewTopics() {
-    const total = units.length, dn = units.filter(u => done[u.id]).length;
-    return `<div class="page-head"><div><h1>Параллельные темы</h1><p>Всё по одной теме в одном месте: слева анатомия, справа гистология. Идите по системам организма сверху вниз.</p></div>
-      <div style="min-width:200px"><div class="sub">Изучено тем: <b>${dn}</b> из ${total}</div><div class="progress"><i style="width:${Math.round(dn / total * 100)}%"></i></div></div></div>
-      ${D.blocks.map(b => `<section class="home-block"><h2>${esc(b.title)}</h2><div class="home-grid">${b.units.map(u => `<a class="home-unit ${done[u.id] ? 'done' : ''}" href="#u-${u.id}"><b>${done[u.id] ? '✓ ' : ''}${esc(u.title)}</b>
-        <span>${[u.anat.length && `вопросов анатомии: ${u.anat.length}`, u.hist.length && `гистология: ${u.hist.length}`, u.spec.length && `препаратов: ${u.spec.length}`, u.em.length && `ЭМ: ${u.em.length}`, u.draw.length && `рисунков: ${u.draw.length}`, u.prac.length && `структур: ${u.prac.length}`].filter(Boolean).join(' · ')}</span></a>`).join('')}</div></section>`).join('')}`;
+    const all = [...D.anatomy.flatMap(s => s.items), ...D.histology].map(q => q.id);
+    return `<div class="page-head"><div><h1>Параллельные темы</h1><p>Всё по одной теме в одном месте: слева анатомия, справа гистология. Под каждой темой — её экзаменационные вопросы. Отмечайте «знаю» на странице вопроса, и прогресс посчитается сам.</p></div>
+      <div style="min-width:260px">${progBox(all, 'Всего изучено вопросов')}</div></div>
+      ${D.blocks.map(b => { const ids = [...new Set(b.units.flatMap(u => [...u.anat, ...u.hist]))];
+        return `<section class="home-block"><div class="hb-head"><h2>${esc(b.title)}</h2>${progBox(ids)}</div><div class="home-grid">${b.units.map(u => { const qs = [...u.anat, ...u.hist].map(id => items[id]).filter(Boolean), kk = qs.filter(q => known[q.id]).length;
+          return `<a class="home-unit ${done[u.id] || (qs.length && kk === qs.length) ? 'done' : ''}" href="#u-${u.id}"><b>${done[u.id] ? '✓ ' : ''}${esc(u.title)}</b>
+        ${qs.length ? `<ol class="hu-qs">${qs.map(q => `<li class="${q.kind}${known[q.id] ? ' ok' : ''}"><i>${q.kind === 'h' ? 'Г' : 'А'}${q.n}</i>${esc(shortQ(q))}</li>`).join('')}</ol><span class="hu-k">Изучено ${kk} из ${qs.length}</span>` : ''}
+        <span>${[u.spec.length && `препаратов: ${u.spec.length}`, u.em.length && `ЭМ: ${u.em.length}`, u.draw.length && `рисунков: ${u.draw.length}`, u.prac.length && `структур: ${u.prac.length}`].filter(Boolean).join(' · ')}</span></a>`; }).join('')}</div></section>`; }).join('')}`;
   }
   function viewUnit(u) {
     const b = blockOf[u.id], i = units.indexOf(u), prev = units[i - 1], next = units[i + 1];
@@ -316,11 +325,11 @@
     const sec = secs[ui.sec];
     const list = ui.q ? secs.flatMap(s => s.items).filter(q => match(q.text)) : sec.items;
     const nth = sec.items.filter(q => THEORY[q.id]).length;
-    const side = `<nav class="secnav" aria-label="Разделы анатомии">${secs.map((s, i) => `<button data-act="sec" data-v="${i}" aria-current="${i === ui.sec && !ui.q}"><span>${esc(s.title)}</span><small>${s.items.length}</small></button>`).join('')}</nav>`;
+    const side = `<nav class="secnav" aria-label="Разделы анатомии">${secs.map((s, i) => `<button data-act="sec" data-v="${i}" aria-current="${i === ui.sec && !ui.q}"><span>${esc(s.title)}</span><small>${s.items.filter(q => known[q.id]).length}/${s.items.length}</small></button>`).join('')}</nav>`;
     const pick = `<label class="secpick"><span class="sr">Раздел</span><select id="secsel">${secs.map((s, i) => `<option value="${i}" ${i === ui.sec ? 'selected' : ''}>${esc(s.title)} (${s.items.length})</option>`).join('')}</select></label>`;
     return `<div class="listpage"><div class="listmain">
       <div class="lp-head"><div><div class="kicker a">Анатомия · экзаменационные вопросы</div><h1>${ui.q ? 'Поиск по всем вопросам' : esc(sec.title)}</h1>
-        ${ui.q ? '' : `<p class="sub">${sec.items.length} ${plural(sec.items.length, 'вопрос', 'вопроса', 'вопросов')}${nth ? ` · теория есть к ${nth}` : ''}</p>`}</div>
+        ${ui.q ? '' : `<p class="sub">${sec.items.length} ${plural(sec.items.length, 'вопрос', 'вопроса', 'вопросов')}${nth ? ` · теория есть к ${nth}` : ''}</p>${progBox(sec.items.map(q => q.id))}`}</div>
         <div class="lp-actions"><button class="btn primary" data-act="tabquiz" data-id="anatomy">Пройти тест</button>${ui.q ? '' : `<a class="btn" href="#print/a/${ui.sec}">Скачать PDF</a>`}</div></div>
       <div class="qlist" id="list">${list.map(q => qRow(q, { sec: !!ui.q })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>
     </div><aside class="side"><div class="searchwrap">${searchBox('Найти...')}</div>${pick}<div class="side-title">Разделы</div>${side}</aside></div>`;
@@ -328,7 +337,7 @@
   function viewHistology() {
     const list = D.histology.filter(h => match(h.text));
     return `<div class="listpage"><div class="listmain">
-      <div class="lp-head"><div><div class="kicker h">Гистология · экзаменационные вопросы</div><h1>Вопросы по гистологии</h1><p class="sub">${D.histology.length} тем</p></div>
+      <div class="lp-head"><div><div class="kicker h">Гистология · экзаменационные вопросы</div><h1>Вопросы по гистологии</h1><p class="sub">${D.histology.length} тем</p>${progBox(D.histology.map(q => q.id))}</div>
         <div class="lp-actions"><button class="btn primary" data-act="tabquiz" data-id="histology">Пройти тест</button><a class="btn" href="#print/h">Скачать PDF</a></div></div>
       <div class="qlist" id="list">${list.map(h => qRow(h)).join('') || '<div class="empty">Ничего не найдено.</div>'}</div></div>
       <aside class="side"><div class="searchwrap">${searchBox('Найти...')}</div></aside></div>`;
@@ -659,6 +668,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795893595').then(r => r.json()), fetch('theory.json?v=1795893595').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795893595').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795894402').then(r => r.json()), fetch('theory.json?v=1795894402').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795894402').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();

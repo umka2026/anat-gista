@@ -685,3 +685,23 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
   .th figure.fig.mfl { width: 40% !important; margin-right: 10px; }
   .th figure.fig.mfl.big { float: none; width: 100% !important; margin: 10px 0; }
 }
+
+/* exam questions + progress */
+.qprog { min-width: 220px; max-width: 420px; margin-top: 8px; }
+.qprog-t { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; color: var(--muted); margin-bottom: 5px; }
+.qprog-t b { color: var(--text, #111); }
+.qprog-left { font-weight: 600; color: #c05621; }
+.hb-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.hb-head h2 { margin: 0; }
+.hb-head .qprog { flex: 0 1 360px; margin: 0; }
+.hu-qs { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hu-qs li { font-size: .84rem; line-height: 1.35; color: #333; display: flex; gap: 6px; }
+.hu-qs li i { font-style: normal; font-weight: 700; font-size: .75rem; min-width: 30px; height: 18px; border-radius: 5px; display: inline-grid; place-items: center; background: #e8efff; color: #2c6be0; flex: none; }
+.hu-qs li.h i { background: #f3e8ff; color: #7c3aed; }
+.hu-qs li.ok { color: #6b7280; }
+.hu-qs li.ok i { background: #dcfce7; color: #15803d; }
+.hu-qs li.ok i::after { content: " ✓"; }
+.hu-k { font-weight: 600; }
+.r-exam { background: #fff8e6; border: 1px solid #f5d98b; border-radius: 14px; padding: 12px 16px; margin: 0 0 14px; }
+.r-exam-h { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #8a5a00; margin-bottom: 4px; }
+.r-exam p { margin: 0; line-height: 1.5; }
