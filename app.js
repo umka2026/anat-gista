@@ -659,6 +659,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795892713').then(r => r.json()), fetch('theory.json?v=1795892713').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795892713').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795893595').then(r => r.json()), fetch('theory.json?v=1795893595').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795893595').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();

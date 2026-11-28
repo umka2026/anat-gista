@@ -673,3 +673,15 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .sh-c img.sh-fig { float: right; clear: right; width: 46%; max-width: 360px; margin: 2px 0 8px 12px; cursor: zoom-in; height: auto; }
 .sh-c::after { content: ""; display: block; clear: both; }
 @media (max-width: 820px) { .sh-c img.sh-fig { float: none; width: 100%; max-width: none; margin: 6px 0; } }
+/* muscles manual: floated figures like in the PDF */
+.th figure.fig.mfl { float: left; margin: 4px 16px 10px 0; padding: 4px; }
+.th figure.fig.mfl img { width: 100% !important; max-height: none; }
+.th h4, .th h5 { clear: both; }
+.th p.mli { padding-left: 1.1em; text-indent: -1.1em; margin: .15em 0; }
+.th p.mli::before { content: "▪"; display: inline-block; width: 1.1em; text-indent: 0; color: #555; }
+.th u { text-underline-offset: 2px; }
+.th::after { content: ""; display: block; clear: both; }
+@media (max-width: 700px) {
+  .th figure.fig.mfl { width: 40% !important; margin-right: 10px; }
+  .th figure.fig.mfl.big { float: none; width: 100% !important; margin: 10px 0; }
+}
