@@ -189,20 +189,20 @@
   const tapBanner = () => (D.tap || []).length ? `<a class="tapban" href="#tap"><b>🎯 Тыкалка по номерам</b><span>Нажимайте на нужную цифру на фото препарата или электронограммы · ${D.tap.length} снимков, ${D.tap.reduce((a, t) => a + new Set(t.pts.map(p => p.k)).size, 0)} обозначений</span></a>` : '';
   const TAP = { set: null, q: [], i: 0, ok: 0, done: false, learn: false, ans: null };
   function tapStart(id) {
-    const sets = id ? D.tap.filter(t => t.id === id) : D.tap;
+    const sets = id ? D.tap.filter(t => t.id === id || t.id.startsWith(id + '_')) : D.tap;
     const q = [];
-    sets.forEach(t => { const seen = new Set(); t.pts.forEach(p => { if (!seen.has(p.k)) { seen.add(p.k); q.push({ t, k: p.k, name: p.name }); } }); });
+    sets.forEach(t => { const seen = new Set(); t.pts.forEach(p => { if (!seen.has(p.name)) { seen.add(p.name); q.push({ t, k: p.k, name: p.name }); } }); });
     Object.assign(TAP, { set: id || 'all', q: shuffle(q), i: 0, ok: 0, done: false, ans: null, wrong: [] });
   }
   function viewTap(id) {
     if (TAP.set !== (id || 'all')) tapStart(id);
-    const sets = `<div class="chiprow tapsets"><a class="fchip" href="#tap" aria-pressed="${!id}">Все снимки</a>${D.tap.map(t => `<a class="fchip" href="#tap/${t.id}" aria-pressed="${id === t.id}">${esc(t.id.startsWith('s') ? 'Препарат ' + t.id.slice(1) : 'ЭМ ' + t.id.slice(1))}</a>`).join('')}</div>`;
+    const sets = `<div class="chiprow tapsets"><a class="fchip" href="#tap" aria-pressed="${!id}">Все снимки</a>${D.tap.filter(t => !t.id.includes('_')).map(t => `<a class="fchip" href="#tap/${t.id}" aria-pressed="${id === t.id}">${esc(t.id.startsWith('s') ? 'Препарат ' + t.id.slice(1) : 'ЭМ ' + t.id.slice(1))}</a>`).join('')}</div>`;
     const top = `<div class="crumbs"><a href="#specimens">Практикум</a></div><h1 class="r-title"><span class="r-n">Практикум</span>Тыкалка по номерам</h1>
       <p class="sub">Найдите на фото цифру, которой обозначена структура, и нажмите на неё. В режиме «Изучение» нажмите на любую цифру — покажется, что это.</p>
       ${sets}<div class="tapmodes"><button class="fchip" data-act="tapmode" data-v="0" aria-pressed="${!TAP.learn}">Тест</button><button class="fchip" data-act="tapmode" data-v="1" aria-pressed="${TAP.learn}">Изучение</button></div>`;
     if (TAP.learn) {
-      const t = D.tap.find(x => x.id === id) || D.tap[0];
-      return `<article class="reader tap">${top}<div class="tapq"><div class="tap-title"><a href="${t.link}">${esc(t.title)}</a></div>
+      const group = D.tap.filter(x => x.id === id || (id && x.id.startsWith(id + '_'))); const t = D.tap.find(x => x.id === TAP.learnId) && group.some(x => x.id === TAP.learnId) ? D.tap.find(x => x.id === TAP.learnId) : (group[0] || D.tap[0]);
+      return `<article class="reader tap">${top}<div class="tapq">${group.length > 1 ? `<div class="chiprow">${group.map((g, i) => `<button class="fchip" data-act="tapphoto" data-v="${g.id}" aria-pressed="${g.id === t.id}">Фото ${i + 1}</button>`).join('')}</div>` : ''}<div class="tap-title"><a href="${t.link}">${esc(t.title)}</a></div>
         <div class="tapbox" data-set="${t.id}"><img src="${t.img}" alt="">${t.pts.map(p => `<i class="hot learn" style="left:${p.x * 100}%;top:${p.y * 100}%"></i>`).join('')}<div class="tapmark" hidden></div></div>
         <div class="tapinfo" id="tapinfo">Нажмите на цифру на фото.</div>${legList(Object.entries(Object.fromEntries(t.pts.map(p => [p.k, p.name]))).sort((a, b) => a[0].localeCompare(b[0], 'ru', { numeric: true })))}</div></article>`;
     }
@@ -550,9 +550,9 @@
       const h = tapHit(tb, e), info = $('#tapinfo');
       if (TAP.learn) { if (h.p) { tapShow(tb, h.t.pts.filter(q => q.k === h.p.k).map(q => [q, 'ok'])); info.innerHTML = `<b>${esc(h.p.k)}</b> — ${esc(h.p.name)}`; } else info.textContent = 'Нажмите точнее на цифру.'; return; }
       if (TAP.ans) return;
-      const c = TAP.q[TAP.i]; const right = h.t.pts.filter(q => q.k === c.k);
+      const c = TAP.q[TAP.i]; const right = h.t.pts.filter(q => q.k === c.k || q.name === c.name);
       if (!h.p) { info.textContent = 'Нажмите точнее на цифру.'; return; }
-      if (h.p.k === c.k) { TAP.ok++; TAP.ans = `✓ Верно: <b>${esc(c.k)}</b> — ${esc(c.name)}`; tapShow(tb, right.map(q => [q, 'ok'])); }
+      if (h.p.k === c.k || h.p.name === c.name) { TAP.ok++; TAP.ans = `✓ Верно: <b>${esc(c.k)}</b> — ${esc(c.name)}`; tapShow(tb, right.map(q => [q, 'ok'])); }
       else { TAP.wrong.push(c); TAP.ans = `✗ Это <b>${esc(h.p.k)}</b> — ${esc(h.p.name)}. Правильно: <b>${esc(c.k)}</b>`; tapShow(tb, [...right.map(q => [q, 'ok']), [h.p, 'bad']]); }
       info.innerHTML = TAP.ans; const sk = $('[data-act="tapskip"]'); if (sk) { sk.outerHTML = `<button class="btn primary" data-act="tapnext">Дальше →</button>`; }
       return;
@@ -560,6 +560,7 @@
     const t = e.target.closest('[data-act]');
     if (t && t.dataset.act === 'tapnext') { TAP.i++; TAP.ans = null; return route(); }
     if (t && t.dataset.act === 'tapskip') { const c = TAP.q[TAP.i]; TAP.wrong.push(c); TAP.ans = `Правильно: <b>${esc(c.k)}</b> — ${esc(c.name)}`; route(); const tb2 = $('.tapbox'); tapShow(tb2, c.t.pts.filter(q => q.k === c.k).map(q => [q, 'ok'])); return; }
+    if (t && t.dataset.act === 'tapphoto') { TAP.learnId = t.dataset.v; return route(); }
     if (t && t.dataset.act === 'tapagain') { TAP.set = null; return route(); }
     if (t && t.dataset.act === 'tapmode') { TAP.learn = t.dataset.v === '1'; return route(); }
     if (!t) {
@@ -643,6 +644,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795891570').then(r => r.json()), fetch('theory.json?v=1795891570').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795891570').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795891857').then(r => r.json()), fetch('theory.json?v=1795891857').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795891857').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
