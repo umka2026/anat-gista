@@ -14,9 +14,13 @@
   const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); };
 
   const TABS = [
-    ['topics', 'Параллельные темы', ''], ['anatomy', 'Вопросы: анатомия', 't-a'], ['histology', 'Вопросы: гистология', 't-h'],
-    ['specimens', 'Препараты', 't-h'], ['electrons', 'Электронограммы', 't-h'], ['drawings', 'Рисунки', 't-a'], ['practical', 'Практика', 't-a']
+    ['topics', 'Темы', '', '<path d="M4 5h16M4 12h16M4 19h10"/>'],
+    ['anatomy', 'Анатомия', 't-a', '<path d="M12 3c-3 0-5 2-5 5 0 2 1 3 1 5s-2 3-2 6h12c0-3-2-4-2-6s1-3 1-5c0-3-2-5-5-5z"/>'],
+    ['histology', 'Гистология', 't-h', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
+    ['specimens', 'Практикум', 't-h', '<path d="M5 20h14M8 20V9l4-5 4 5v11M10 13h4"/>']
   ];
+  const PRAK = [['specimens', 'Препараты'], ['electrons', 'Электронограммы'], ['drawings', 'Рисунки'], ['practical', 'Практический перечень']];
+  const prakNav = cur => `<nav class="subnav" aria-label="Практикум">${PRAK.map(([h, t]) => `<a href="#${h}" ${h === cur ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   let D, THEORY = {}, TESTS = {}, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
   const items = {};      // id -> item
   const unitOf = {};     // id -> unit
@@ -111,6 +115,48 @@
     return `<article class="card q ${cls}"><div class="meta"><span>${label}</span>${knowBtn(q.id)}</div>
       <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${testBtn}${theoryBlock(q.id, o.open)}</article>`;
   };
+  const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
+  const qRow = (q, o = {}) => {
+    const nt = (TESTS[q.id] || []).length;
+    return `<a class="qrow ${q.kind === 'h' ? 'h' : 'a'} ${known[q.id] ? 'known' : ''}" href="#q/${q.id}"><span class="qn">${q.n}</span><span class="qt">${esc(parts(q.text).head)}${o.sec ? `<small>${esc(q.sec.title)}</small>` : ''}</span><span class="qb">${THEORY[q.id] ? '<i class="b-th" title="Есть теория">теория</i>' : ''}${nt ? `<i class="b-t" title="Тест по вопросу">тест · ${nt}</i>` : ''}${known[q.id] ? '<i class="b-k" title="Отмечено «знаю»">✓</i>' : ''}</span></a>`;
+  };
+  const listOf = q => q.kind === 'h' ? D.histology : q.sec.items;
+  function viewQuestion(q) {
+    const p = parts(q.text), list = listOf(q), i = list.indexOf(q), prev = list[i - 1], next = list[i + 1];
+    const nt = (TESTS[q.id] || []).length, ni = (TESTS[q.id] || []).filter(x => x.img).length;
+    const th = THEORY[q.id];
+    const crumb = q.kind === 'h' ? `<a href="#histology">Гистология</a>` : `<a href="#anatomy" data-act="gosec" data-v="${D.anatomy.indexOf(q.sec)}">Анатомия · ${esc(q.sec.title)}</a>`;
+    const nav = `<div class="qnav">${prev ? `<a class="btn" href="#q/${prev.id}" rel="prev">← <span>Вопрос ${prev.n}</span></a>` : '<span></span>'}${next ? `<a class="btn" href="#q/${next.id}" rel="next"><span>Вопрос ${next.n}</span> →</a>` : '<span></span>'}</div>`;
+    return `<article class="reader ${q.kind === 'h' ? 'h' : 'a'}">
+      <div class="crumbs">${crumb}${unitOf[q.id] ? ` <span>·</span> Тема: ${unitLink(q.id)}` : ''}</div>
+      <h1 class="r-title"><span class="r-n">${q.kind === 'h' ? 'Тема' : 'Вопрос'} ${q.n}</span>${esc(p.head)}</h1>
+      <div class="r-actions">
+        ${nt ? `<button class="btn primary" data-act="qtest" data-id="${q.id}">✓ Тест <small>${nt} ${plural(nt, 'вопрос', 'вопроса', 'вопросов')}${ni ? `, ${ni} с картинками` : ''}</small></button>` : ''}
+        <button class="btn" data-act="print">⎙ Распечатать / PDF</button>
+        <button class="btn know-btn" data-act="know" data-id="${q.id}" aria-pressed="${!!known[q.id]}">${known[q.id] ? '✓ Знаю' : 'Отметить «знаю»'}</button>
+      </div>
+      ${p.body ? `<section class="r-plan"><h2>План ответа</h2>${p.body}</section>` : ''}
+      ${th ? `<div class="r-body"><aside class="toc" id="toc" hidden><details open><summary>Содержание</summary><ol></ol></details></aside>
+        <section class="r-theory"><div class="r-src">Теория · ${thSrc(th)}</div><div class="th">${thHtml(th)}</div></section></div>`
+        : `<p class="r-empty">Теории к этому вопросу пока нет.</p>`}
+      ${nav}
+    </article>`;
+  }
+  function viewExtra(u) {
+    const th = THEORY['unit:' + u.id];
+    return `<article class="reader a"><div class="crumbs"><a href="#u-${u.id}">Тема: ${esc(u.title)}</a></div>
+      <h1 class="r-title"><span class="r-n">Дополнительно</span>${esc(u.title)}</h1>
+      <div class="r-actions"><button class="btn" data-act="print">⎙ Распечатать / PDF</button></div>
+      <div class="r-body"><aside class="toc" id="toc" hidden><details open><summary>Содержание</summary><ol></ol></details></aside>
+      <section class="r-theory"><div class="r-src">${thSrc(th)}</div><div class="th">${thHtml(th)}</div></section></div></article>`;
+  }
+  // printable collections
+  function printDoc(title, qs, extra) {
+    const body = qs.map(q => { const p = parts(q.text); return `<section class="pq"><h2>${q.kind === 'h' ? 'Тема' : 'Вопрос'} ${q.n}. ${esc(p.head)}</h2>${p.body ? `<div class="r-plan">${p.body}</div>` : ''}${THEORY[q.id] ? `<div class="th">${thHtml(THEORY[q.id])}</div>` : ''}</section>`; }).join('');
+    return `<article class="reader printdoc"><div class="noprint print-bar"><a class="btn" href="javascript:history.back()">← Назад</a><button class="btn primary" data-act="print">⎙ Печать / сохранить PDF</button>
+      <span class="sub">В окне печати выберите «Сохранить как PDF», чтобы получить файл.</span></div>
+      <h1 class="r-title">${esc(title)}</h1>${body}${extra || ''}</article>`.replace(/ loading="lazy"/g, '');
+  }
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
       <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
@@ -149,13 +195,13 @@
     return `<div class="topics in-unit">${tree(u.id)}<div>
       <a class="btn back" href="#topics">← Все темы</a>
       <header class="unit-head"><div><div class="crumb">${esc(b.title)}</div><h1>${esc(u.title)}</h1></div>
-        <div class="unit-actions"><button class="btn" data-act="done" data-id="${u.id}" aria-pressed="${!!done[u.id]}">${done[u.id] ? '✓ Тема изучена' : 'Отметить изученной'}</button>
+        <div class="unit-actions"><a class="btn" href="#print/u/${u.id}">⎙ Тема в PDF</a><button class="btn" data-act="done" data-id="${u.id}" aria-pressed="${!!done[u.id]}">${done[u.id] ? '✓ Тема изучена' : 'Отметить изученной'}</button>
         <button class="btn primary" data-act="unitquiz" data-id="${u.id}">Проверить себя по теме</button></div></header>
       <div class="cols">
         <section class="col a"><div class="col-title">Анатомия</div>
           <div class="sec-title">Экзаменационные вопросы <small>${qs.length}</small></div>
-          ${qs.length ? qs.map(q => qCard(q, { open: true })).join('') : none('По этой теме вопросов анатомии нет.')}
-          ${THEORY['unit:' + u.id] ? `<div class="card"><details class="theory" open><summary>Дополнительно <small>${thSrc(THEORY['unit:' + u.id])}</small></summary><div class="th">${thHtml(THEORY['unit:' + u.id])}</div></details></div>` : ''}
+          ${qs.length ? `<div class="qlist">${qs.map(q => qRow(q)).join('')}</div>` : none('По этой теме вопросов анатомии нет.')}
+          ${THEORY['unit:' + u.id] ? `<a class="extra-link" href="#x/${u.id}"><b>📖 Дополнительный материал по теме</b><span>${thSrc(THEORY['unit:' + u.id])}</span></a>` : ''}
           <div class="card"><div class="sec-title">Ваши заметки по анатомии</div>${slot('u-' + u.id + '-a', 'Конспект и картинки', { notes: true })}</div>
           <div class="sec-title">Обязательные рисунки <small>${u.draw.length}</small></div>
           ${u.draw.length ? u.draw.map(id => drawCard(items[id])).join('') : none('Для этой темы обязательных рисунков нет.')}
@@ -164,7 +210,7 @@
         </section>
         <section class="col h"><div class="col-title">Гистология</div>
           <div class="sec-title">Экзаменационные вопросы <small>${hs.length}</small></div>
-          ${hs.length ? hs.map(q => qCard(q)).join('') : none('Отдельного вопроса по гистологии в этой теме нет.')}
+          ${hs.length ? `<div class="qlist">${hs.map(q => qRow(q)).join('')}</div>` : none('Отдельного вопроса по гистологии в этой теме нет.')}
           <div class="card"><div class="sec-title">Теория по гистологии</div>${slot('u-' + u.id + '-h', 'Конспект и картинки', { notes: true })}</div>
           <div class="sec-title">Гистологические препараты <small>${u.spec.length}</small></div>
           ${u.spec.length ? u.spec.map(id => specCard(items[id])).join('') : none('Препаратов по этой теме нет.')}
@@ -181,41 +227,52 @@
 
   function viewAnatomy() {
     const secs = D.anatomy;
-    const list = ui.q ? secs.flatMap(s => s.items).filter(q => match(q.text)) : (ui.sec === -1 ? secs.flatMap(s => s.items) : secs[ui.sec].items);
-    return head('Экзаменационные вопросы: анатомия', `Всего ${secs.reduce((a, s) => a + s.items.length, 0)} вопросов. Каждый вопрос разбит на пункты плана ответа.`, ['anatomy', 'a']) +
-      filters(secs.map((s, i) => `<button class="fchip" data-act="sec" data-v="${i}" aria-pressed="${ui.sec === i && !ui.q}">${esc(s.title)} · ${s.items.length}</button>`).join('') + `<button class="fchip" data-act="sec" data-v="-1" aria-pressed="${ui.sec === -1 && !ui.q}">Все</button>`, searchBox('Поиск по вопросам')) +
-      (list.some(q => THEORY[q.id]) ? `<div class="th-all"><button class="fchip" data-act="thall" aria-pressed="${ui.thAll}">${ui.thAll ? 'Свернуть всю теорию' : '📖 Открыть всю теорию'}</button></div>` : '') +
-      `<div class="grid" id="list">${list.map(q => qCard(q, { link: 1, open: ui.thAll })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+    if (ui.sec < 0 || ui.sec >= secs.length) ui.sec = 0;
+    const sec = secs[ui.sec];
+    const list = ui.q ? secs.flatMap(s => s.items).filter(q => match(q.text)) : sec.items;
+    const nth = sec.items.filter(q => THEORY[q.id]).length;
+    const side = `<nav class="secnav" aria-label="Разделы анатомии">${secs.map((s, i) => `<button data-act="sec" data-v="${i}" aria-current="${i === ui.sec && !ui.q}"><span>${esc(s.title)}</span><small>${s.items.length}</small></button>`).join('')}</nav>`;
+    const pick = `<label class="secpick"><span class="sr">Раздел</span><select id="secsel">${secs.map((s, i) => `<option value="${i}" ${i === ui.sec ? 'selected' : ''}>${esc(s.title)} (${s.items.length})</option>`).join('')}</select></label>`;
+    return `<div class="listpage">${side}<div class="listmain">
+      <div class="lp-head"><div><div class="kicker a">Анатомия · экзаменационные вопросы</div><h1>${ui.q ? 'Поиск по всем вопросам' : esc(sec.title)}</h1>
+        ${ui.q ? '' : `<p class="sub">${sec.items.length} ${plural(sec.items.length, 'вопрос', 'вопроса', 'вопросов')}${nth ? `, теория есть к ${nth}` : ''}</p>`}</div>
+        <div class="lp-actions"><button class="btn" data-act="tabquiz" data-id="anatomy">Тест</button>${ui.q ? '' : `<a class="btn" href="#print/a/${ui.sec}">⎙ Раздел в PDF</a>`}</div></div>
+      <div class="lp-tools">${pick}${searchBox('Найти вопрос по словам')}</div>
+      <div class="qlist" id="list">${list.map(q => qRow(q, { sec: !!ui.q })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>
+    </div></div>`;
   }
   function viewHistology() {
     const list = D.histology.filter(h => match(h.text));
-    return head('Экзаменационные вопросы: гистология', `${D.histology.length} тем. Под каждой указано, в какой параллельной теме она разобрана.`, ['histology', 'h']) +
-      filters('', searchBox('Поиск по темам')) + `<div class="grid" id="list">${list.map(h => qCard(h, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+    return `<div class="listpage single"><div class="listmain">
+      <div class="lp-head"><div><div class="kicker h">Гистология · экзаменационные вопросы</div><h1>Вопросы по гистологии</h1><p class="sub">${D.histology.length} тем</p></div>
+        <div class="lp-actions"><button class="btn" data-act="tabquiz" data-id="histology">Тест</button><a class="btn" href="#print/h">⎙ Все темы в PDF</a></div></div>
+      <div class="lp-tools">${searchBox('Найти тему по словам')}</div>
+      <div class="qlist" id="list">${list.map(h => qRow(h)).join('') || '<div class="empty">Ничего не найдено.</div>'}</div></div></div>`;
   }
   const blockChips = () => `<button class="fchip" data-act="blk" data-v="all" aria-pressed="${ui.blk === 'all'}">Все системы</button>` +
     D.blocks.map(b => `<button class="fchip" data-act="blk" data-v="${b.id}" aria-pressed="${ui.blk === b.id}">${esc(b.short)}</button>`).join('');
   const inBlk = id => ui.blk === 'all' || unitOf[id]?.block.id === ui.blk;
   function viewSpecimens() {
     const list = D.specimens.filter(s => inBlk(s.id) && match(s.n + ' ' + s.title + ' ' + s.atlas));
-    return head('Гистологические препараты', `${D.specimens.length} препаратов. Номер, название и страница в атласе. Для каждого есть место под фото.`, ['specimens', 'h']) +
+    return prakNav('specimens') + head('Гистологические препараты', `${D.specimens.length} препаратов. Номер, название и страница в атласе. Для каждого есть место под фото.`, ['specimens', 'h']) +
       filters(blockChips(), searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewElectrons() {
     const list = D.electrons.filter(e => (!ui.exam || e.exam) && inBlk(e.id) && match(e.number + ' ' + e.title));
-    return head('Электронограммы', `${D.electrons.length} электронограмм, из них экзаменационных ${D.electrons.filter(e => e.exam).length}.`, ['electrons', 'h']) +
+    return prakNav('electrons') + head('Электронограммы', `${D.electrons.length} электронограмм, из них экзаменационных ${D.electrons.filter(e => e.exam).length}.`, ['electrons', 'h']) +
       filters(`<button class="fchip" data-act="exam" aria-pressed="${ui.exam}">Только экзаменационные</button>${blockChips()}`, searchBox('Название или номер')) + `<div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
   function viewDrawings() {
     const list = D.drawings.filter(d => match(d.title + ' ' + d.section));
     const by = {}; list.forEach(d => (by[d.section] ??= []).push(d));
-    return head('Обязательные рисунки', `${D.drawings.length} схем, которые нужно уметь нарисовать. Под каждой есть место для вашего рисунка.`, ['drawings', 'a']) +
+    return prakNav('drawings') + head('Обязательные рисунки', `${D.drawings.length} схем, которые нужно уметь нарисовать. Под каждой есть место для вашего рисунка.`, ['drawings', 'a']) +
       filters('', searchBox('Поиск по рисункам')) + `${Object.entries(by).map(([s, arr]) => `<h2 class="group-title">${esc(s)}</h2><div class="grid">${arr.map(d => drawCard(d, { link: 1 })).join('')}</div>`).join('') || '<div class="empty">Ничего не найдено.</div>'}`;
   }
   function viewPractical() {
     const all = D.practical.flatMap(p => p.items).filter(x => match(x.text) && !(ui.hideKnown && known[x.id]));
     const by = {}; all.forEach(x => (by[x.sec.section] ??= []).push(x.id));
     const total = D.practical.reduce((a, p) => a + p.items.length, 0), k = Object.keys(known).filter(i => items[i]?.kind === 'p').length;
-    return head('Практический перечень', `${total} структур, которые нужно уметь найти и показать. Нажмите на структуру, когда уверенно её показываете. Выучено: ${k}.`, ['practical', 'a']) +
+    return prakNav('practical') + head('Практический перечень', `${total} структур, которые нужно уметь найти и показать. Нажмите на структуру, когда уверенно её показываете. Выучено: ${k}.`, ['practical', 'a']) +
       filters(`<button class="fchip" data-act="hidek" aria-pressed="${ui.hideKnown}">Скрыть выученные</button>`, searchBox('Поиск структуры')) + `
       <div class="col a" style="gap:12px">${Object.entries(by).map(([name, ids]) => { const kk = ids.filter(i => known[i]).length; return `<details class="pgroup" ${ui.q ? 'open' : ''}><summary><span>${esc(name)}</span><small>${kk} / ${ids.length}</small></summary><div class="chips">${pChips(ids)}</div></details>`; }).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
   }
@@ -228,7 +285,20 @@
     const h = location.hash.slice(1) || 'topics';
     const app = $('#app');
     let html, tab = h;
-    if (h.startsWith('u-')) {
+    if (h.startsWith('q/')) {
+      const q = items[h.slice(2)];
+      if (q && (q.kind === 'q' || q.kind === 'h')) { html = viewQuestion(q); tab = q.kind === 'h' ? 'histology' : 'anatomy'; if (q.kind === 'q') ui.sec = D.anatomy.indexOf(q.sec); }
+      else { html = viewTopics(); tab = 'topics'; }
+    } else if (h.startsWith('x/')) {
+      const u = units.find(x => x.id === h.slice(2));
+      if (u && THEORY['unit:' + u.id]) { html = viewExtra(u); tab = 'topics'; } else { html = viewTopics(); tab = 'topics'; }
+    } else if (h.startsWith('print/')) {
+      const [, kind, arg] = h.split('/');
+      if (kind === 'a' && D.anatomy[+arg]) { const s = D.anatomy[+arg]; html = printDoc('Анатомия · ' + s.title, s.items); tab = 'anatomy'; }
+      else if (kind === 'h') { html = printDoc('Гистология · экзаменационные вопросы', D.histology); tab = 'histology'; }
+      else if (kind === 'u' && units.find(x => x.id === arg)) { const u = units.find(x => x.id === arg); const ex = THEORY['unit:' + u.id]; html = printDoc('Тема: ' + u.title, [...u.anat, ...u.hist].map(i => items[i]), ex ? `<section class="pq"><h2>Дополнительно</h2><div class="th">${thHtml(ex)}</div></section>` : ''); tab = 'topics'; }
+      else { html = viewTopics(); tab = 'topics'; }
+    } else if (h.startsWith('u-')) {
       const u = units.find(x => 'u-' + x.id === h);
       if (u) { html = viewUnit(u); tab = 'topics'; } else { html = viewTopics(); tab = 'topics'; }
     } else if (h === 'topics') html = viewTopics();
@@ -240,12 +310,25 @@
     else if (h === 'practical') html = viewPractical();
     else { html = viewTopics(); tab = 'topics'; }
     app.innerHTML = html;
-    $('#tabs').innerHTML = TABS.map(t => `<a class="tab ${t[2]}" href="#${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${t[1]}</a>`).join('');
+    const tabKey = PRAK.some(x => x[0] === tab) ? 'specimens' : tab;
+    $('#tabs').innerHTML = TABS.map(t => `<a class="tab ${t[2]}" href="#${t[0]}" ${t[0] === tabKey ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t[3]}</svg><span>${t[1]}</span></a>`).join('');
+    document.body.dataset.page = h.split('/')[0].replace(/^u-.*/, 'unit');
+    buildToc();
     setStickyTop();
     const cur = $('.tab[aria-current]'); cur?.scrollIntoView({ block: 'nearest', inline: 'center' });
     if (!route.keep) window.scrollTo(0, 0);
     route.keep = false;
     const si = $('#q'); if (si && route.focusQ) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); route.focusQ = false; }
+  }
+  function buildToc() {
+    const toc = $('#toc'); if (!toc) return;
+    let hs = $$('.r-theory .th h4, .r-theory .th h5:not(.part)');
+    if (hs.length < 3) return;
+    if (hs.length > 40) hs = hs.filter(h => h.tagName === 'H4');
+    const nice = t => { t = t.replace(/\s*\[.*?\]\s*$/, '').trim(); return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; };
+    $('ol', toc).innerHTML = hs.map((h, i) => { h.id = 'h' + i; return `<li class="${h.tagName === 'H5' ? 'sub' : ''}"><a href="#" data-act="toc" data-v="h${i}">${esc(nice(h.textContent))}</a></li>`; }).join('');
+    toc.hidden = false;
+    if (matchMedia('(max-width: 1000px)').matches) $('details', toc).open = false;
   }
   const rerender = () => { route.keep = true; const y = window.scrollY; route(); window.scrollTo(0, y); };
 
@@ -391,15 +474,19 @@
     }
     const act = t.dataset.act, id = t.dataset.id;
     if (act === 'thclose') { t.closest('details.theory').open = false; return; }
+    if (act === 'print') { e.preventDefault(); $$('img[loading="lazy"]').forEach(i => i.loading = 'eager'); setTimeout(() => window.print(), 300); return; }
+    if (act === 'toc') { e.preventDefault(); const el = document.getElementById(t.dataset.v); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (matchMedia('(max-width: 1000px)').matches) t.closest('details').open = false; } return; }
+    if (act === 'gosec') { ui.sec = Number(t.dataset.v); return; }
     if (act === 'qtest') {
       QS.spec = { id: 'test-' + id, title: 'Тест · ' + qName(id), items: testsOf(id), groups: [], groupOf: null };
       QS.mode = 'theory'; QS.scope = 'all'; QS.count = 9999;
       quizEl().hidden = false; document.body.style.overflow = 'hidden'; return quizStart();
     }
     if (act === 'thall') { ui.thAll = !ui.thAll; return rerender(); }
+    if (act === 'know' && t.classList.contains('know-btn')) { known[id] = !known[id]; if (!known[id]) delete known[id]; LS.set('syn2-known', known); t.setAttribute('aria-pressed', !!known[id]); t.textContent = known[id] ? '✓ Знаю' : 'Отметить «знаю»'; return; }
     if (act === 'know') { known[id] = !known[id]; if (!known[id]) delete known[id]; LS.set('syn2-known', known); t.setAttribute('aria-pressed', !!known[id]); const g = t.closest('.pgroup'); if (g) { const ch = $$('.pchip', g); $('small', g).textContent = `${ch.filter(c => known[c.dataset.id]).length} / ${ch.length}`; } return; }
     if (act === 'done') { done[id] = !done[id]; if (!done[id]) delete done[id]; LS.set('syn2-done', done); return rerender(); }
-    if (act === 'sec') { ui.sec = Number(t.dataset.v); ui.q = ''; ui.thAll = false; return rerender(); }
+    if (act === 'sec') { ui.sec = Number(t.dataset.v); ui.q = ''; ui.thAll = false; route(); return; }
     if (act === 'blk') { ui.blk = t.dataset.v; return rerender(); }
     if (act === 'exam') { ui.exam = !ui.exam; return rerender(); }
     if (act === 'hidek') { ui.hideKnown = !ui.hideKnown; return rerender(); }
@@ -417,6 +504,7 @@
     s.replaceWith(tmp.firstElementChild);
   }
   document.addEventListener('change', e => {
+    if (e.target.id === 'secsel') { ui.sec = Number(e.target.value); ui.q = ''; route(); return; }
     const f = e.target.closest('input[data-act="img"]'); if (!f || !f.files[0]) return;
     const s = f.closest('.slot'), reader = new FileReader();
     reader.onload = () => {
@@ -439,7 +527,11 @@
     if (e.target.id === 'q') { ui.q = e.target.value; clearTimeout(route.st); route.st = setTimeout(() => { route.focusQ = true; rerender(); }, 200); }
   });
   document.addEventListener('keydown', e => {
-    if (quizEl().hidden) return;
+    if (quizEl().hidden) {
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') $('a[rel="prev"]')?.click(); else if (e.key === 'ArrowRight') $('a[rel="next"]')?.click();
+      return;
+    }
     if (e.key === 'Escape') return closeQuiz();
     const r = QS.run; if (!r || r.i >= r.list.length) return;
     if (r.cur) { const k = Number(e.key); if (k >= 1 && k <= r.cur.opts.length && !r.answered) $$('.opt')[k - 1]?.click(); else if ((e.key === 'Enter' || e.key === ' ') && r.answered) { e.preventDefault(); $('[data-q="nextq"]')?.click(); } }
