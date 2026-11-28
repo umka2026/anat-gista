@@ -17,7 +17,7 @@
     ['topics', 'Параллельные темы', ''], ['anatomy', 'Вопросы: анатомия', 't-a'], ['histology', 'Вопросы: гистология', 't-h'],
     ['specimens', 'Препараты', 't-h'], ['electrons', 'Электронограммы', 't-h'], ['drawings', 'Рисунки', 't-a'], ['practical', 'Практика', 't-a']
   ];
-  let D, THEORY = {}, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
+  let D, THEORY = {}, TESTS = {}, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
   const items = {};      // id -> item
   const unitOf = {};     // id -> unit
   const blockOf = {};    // unit id -> block
@@ -76,12 +76,15 @@
     D.drawings.forEach(d => { d.kind = 'd'; items[d.id] = d; });
     D.electrons.forEach(e => { e.kind = 'e'; e.id = 'e' + e.number; items[e.id] = e; });
     D.practical.forEach(p => p.items.forEach(x => { x.kind = 'p'; x.sec = p; items[x.id] = x; }));
+    Object.entries(TESTS).forEach(([qid, arr]) => arr.forEach((x, i) => { items[qid + '#' + i] = { ...x, kind: 't', id: qid + '#' + i, qid, n: i + 1 }; }));
     D.blocks.forEach(b => b.units.forEach(u => {
       units.push(u); blockOf[u.id] = b; u.block = b;
       [...u.anat, ...u.hist, ...u.draw, ...u.spec, ...u.em.map(n => 'e' + n), ...u.prac].forEach(id => { unitOf[id] = u; });
     }));
   }
   const uTitle = id => unitOf[id]?.title || '';
+  const testsOf = id => (TESTS[id] || []).map((_, i) => items[id + '#' + i]);
+  const qName = id => { const q = items[id]; return q ? parts(q.text).head : ''; };
   const userImg = key => LS.get('syn2-img-' + key, null);
   const imgOf = it => it.kind === 's' ? userImg('s' + it.n) : it.kind === 'e' ? userImg('e' + it.number) : it.kind === 'd' ? userImg('d' + it.n) : null;
   const qImg = (src, alt) => src ? `<div class="q-img"><img src="${esc(src)}" alt="${esc(alt || '')}"></div>` : '';
@@ -103,8 +106,10 @@
   const qCard = (q, o = {}) => {
     const p = parts(q.text), cls = q.kind === 'h' ? 'h' : 'a';
     const label = (q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`) + (THEORY[q.id] ? ' · <span class="badge">есть теория</span>' : '');
+    const nt = (TESTS[q.id] || []).length, ni = (TESTS[q.id] || []).filter(x => x.img).length;
+    const testBtn = nt ? `<button class="btn qtest" data-act="qtest" data-id="${q.id}">✓ Тест по вопросу <small>${nt} ${nt % 10 === 1 && nt % 100 !== 11 ? 'вопрос' : nt % 10 >= 2 && nt % 10 <= 4 && (nt % 100 < 10 || nt % 100 >= 20) ? 'вопроса' : 'вопросов'}${ni ? `, ${ni} с картинками` : ''}</small></button>` : '';
     return `<article class="card q ${cls}"><div class="meta"><span>${label}</span>${knowBtn(q.id)}</div>
-      <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${theoryBlock(q.id, o.open)}</article>`;
+      <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${testBtn}${theoryBlock(q.id, o.open)}</article>`;
   };
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
       <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
@@ -250,6 +255,7 @@
   const wrongKey = id => 'syn2-wrong-' + id;
   const kindLabel = { q: 'Вопрос по анатомии', h: 'Вопрос по гистологии', s: 'Гистологический препарат', e: 'Электронограмма', d: 'Обязательный рисунок', p: 'Практический перечень' };
   function frontOf(it) {
+    if (it.kind === 't') return { big: it.q, img: it.img, lab: 'Тест · ' + qName(it.qid), hint: 'Вспомните ответ' };
     if (it.kind === 'q' || it.kind === 'h') return { big: parts(it.text).head, lab: kindLabel[it.kind] + (it.kind === 'q' ? ' · ' + it.sec.title : ''), hint: 'Вспомните план ответа' };
     if (it.kind === 's') return imgOf(it) ? { big: 'Какой препарат на фото?', img: imgOf(it), name: it.title, lab: kindLabel.s, hint: 'Назовите препарат и вспомните, что на нём видно' } : { big: it.title, lab: kindLabel.s, hint: 'Вспомните номер страницы атласа и тему' };
     if (it.kind === 'e') return { big: `Электронограмма № ${it.number}`, img: imgOf(it), lab: kindLabel.e, hint: 'Что на ней изображено?' };
@@ -258,6 +264,7 @@
   }
   function backOf(it) {
     const t = unitOf[it.id] ? `<div class="sub" style="margin-top:10px">Тема: ${esc(unitOf[it.id].title)}</div>` : '';
+    if (it.kind === 't') return `<div class="q-big">${esc(it.o[0])}</div>${it.e ? `<div class="sub">${esc(it.e)}</div>` : ''}`;
     if (it.kind === 'q' || it.kind === 'h') { const p = parts(it.text); return `<div>${p.body || '<div class="sub">Только название темы.</div>'}</div>${t}${theoryBlock(it.id, true)}`; }
     if (it.kind === 's') return imgOf(it) ? `<div class="q-big">${esc(it.title)}</div><div class="sub">Атлас, стр. ${esc(it.atlas)}</div>${t}` : `<div class="q-big">Атлас, стр. ${esc(it.atlas)}</div>${t}`;
     if (it.kind === 'e') return `<div class="q-big">${esc(it.title)}</div>${it.exam ? '<span class="badge">экзаменационная</span>' : ''}${t}`;
@@ -265,6 +272,7 @@
     return `<div class="sub">${esc(it.sec.section)}</div>${t}`;
   }
   function mcqOf(it, pool) {
+    if (it.kind === 't') return { q: it.q, lab: 'Тест · ' + qName(it.qid), img: it.img, e: it.e, opts: shuffle(it.o.map((t, j) => ({ t, ok: j === 0 }))) };
     const mk = (correct, wrongs, q, lab) => { const w = shuffle([...new Set(wrongs)].filter(x => x && x !== correct)).slice(0, 3); if (w.length < 2) return null; return { q, lab, opts: shuffle([{ t: correct, ok: true }, ...w.map(t => ({ t, ok: false }))]) }; };
     if (it.kind === 's' && imgOf(it)) { const same = D.specimens.filter(s => s !== it && unitOf[s.id]?.block === unitOf[it.id]?.block).map(s => s.title); const r = mk(it.title, [...shuffle(same).slice(0, 3), ...shuffle(D.specimens.map(s => s.title)).slice(0, 4)], 'Какой препарат на фото?', kindLabel.s); if (r) r.img = imgOf(it); return r; }
     if (it.kind === 's') return mk('Стр. ' + it.atlas, D.specimens.map(s => 'Стр. ' + s.atlas), `Препарат «${it.title}». На какой странице атласа?`, kindLabel.s);
@@ -279,17 +287,19 @@
     const unknown = s.items.filter(i => !known[i.id]).length;
     const seg = (name, arr) => `<div class="seg">${arr.map(([v, l, dis]) => `<button class="fchip" data-q="${name}" data-v="${v}" aria-pressed="${String(QS[name]) === String(v)}" ${dis ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
     const hasMcq = s.items.some(i => mcqOf(i));
+    const nTests = s.items.reduce((a, i) => a + (i.kind === 't' ? 1 : (TESTS[i.id] || []).length), 0);
     quizEl().innerHTML = `<div class="q-wrap setup"><div class="q-top"><h2>Тест: ${esc(s.title)}</h2><button class="btn sm" data-q="close">Закрыть</button></div>
       <div class="q-card"><h3 style="margin-top:0">Что проверяем</h3>${seg('scope', [['all', `Всё (${s.items.length})`], ['unknown', `Не отмеченные «знаю» (${unknown})`], ['wrong', `Мои ошибки (${nw})`, !nw], ...(s.groups || []).map(g => [g.key, g.label])])}
-      <h3>Формат</h3>${seg('mode', [['cards', 'Карточки: вспомнить и сверить'], ['mcq', 'Выбор ответа', !hasMcq]])}
+      <h3>Формат</h3>${seg('mode', [...(nTests ? [['theory', `Тесты по теории (${nTests})`]] : []), ['cards', 'Карточки: вспомнить и сверить'], ['mcq', 'Выбор ответа', !hasMcq]])}
       <h3>Сколько вопросов</h3>${seg('count', [[10, '10'], [20, '20'], [50, '50'], [9999, 'Все']])}
       <div class="q-actions"><button class="btn primary" data-q="start">Начать</button></div></div></div>`;
   }
   function pool() {
     const s = QS.spec; let p = s.items;
     if (QS.scope === 'unknown') p = p.filter(i => !known[i.id]);
-    else if (QS.scope === 'wrong') { const w = LS.get(wrongKey(s.id), {}); p = p.filter(i => w[i.id]); }
-    else if (QS.scope !== 'all') p = p.filter(i => s.groupOf && s.groupOf(i) === QS.scope);
+    else if (QS.scope !== 'all' && QS.scope !== 'wrong') p = p.filter(i => s.groupOf && s.groupOf(i) === QS.scope);
+    if (QS.mode === 'theory') p = p.flatMap(i => i.kind === 't' ? [i] : testsOf(i.id));
+    if (QS.scope === 'wrong') { const w = LS.get(wrongKey(s.id), {}); p = (QS.mode === 'theory' ? p : s.items).filter(i => w[i.id]); }
     return p;
   }
   function quizStart(list) {
@@ -302,7 +312,7 @@
     const r = QS.run;
     if (r.i >= r.list.length) return quizResult();
     const it = r.list[r.i]; r.revealed = false; r.answered = false;
-    r.cur = QS.mode === 'mcq' ? mcqOf(it) : null;
+    r.cur = QS.mode !== 'cards' ? mcqOf(it) : null;
     const pct = Math.round(r.i / r.list.length * 100);
     const top = `<div class="q-top"><h2>${esc(QS.spec.title)} · ${r.i + 1} из ${r.list.length}</h2><button class="btn sm" data-q="close">Закрыть</button></div><div class="progress" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>`;
     if (r.cur) {
@@ -330,7 +340,7 @@
       <div class="q-actions">${r.bad.length ? '<button class="btn primary" data-q="retry">Повторить ошибки</button>' : ''}<button class="btn" data-q="again">Ещё раз</button><button class="btn" data-q="setup">Настройки</button><button class="btn" data-q="close">Закрыть</button></div></div></div>`;
   }
   function openQuiz(spec) {
-    QS.spec = spec; QS.mode = 'cards'; QS.scope = 'all'; QS.count = Math.min(10, 9999);
+    QS.spec = spec; QS.mode = spec.items.some(i => TESTS[i.id]) ? 'theory' : 'cards'; QS.scope = 'all'; QS.count = Math.min(10, 9999);
     quizEl().hidden = false; document.body.style.overflow = 'hidden'; quizSetup();
   }
   const closeQuiz = () => { quizEl().hidden = true; document.body.style.overflow = ''; rerender(); };
@@ -365,7 +375,7 @@
         const k = Number(v), ok = r.cur.opts[k].ok;
         $$('.opt').forEach((b, i) => { b.disabled = true; if (r.cur.opts[i].ok) b.classList.add('ok'); else if (i === k) b.classList.add('bad'); });
         record(r.list[r.i], ok);
-        $('#fb').innerHTML = `<div class="q-actions"><button class="btn primary" data-q="nextq">${r.i + 1 >= r.list.length ? 'Показать результат' : 'Дальше'}</button></div>`;
+        $('#fb').innerHTML = `${r.cur.e ? `<div class="q-expl">${ok ? '✓ Верно. ' : '✗ Неверно. '}${esc(r.cur.e)}</div>` : `<div class="q-expl">${ok ? '✓ Верно.' : '✗ Неверно. Правильный ответ выделен зелёным.'}</div>`}<div class="q-actions"><button class="btn primary" data-q="nextq">${r.i + 1 >= r.list.length ? 'Показать результат' : 'Дальше'}</button></div>`;
         return;
       }
       if (a === 'nextq') { QS.run.i++; return quizNext(); }
@@ -381,6 +391,11 @@
     }
     const act = t.dataset.act, id = t.dataset.id;
     if (act === 'thclose') { t.closest('details.theory').open = false; return; }
+    if (act === 'qtest') {
+      QS.spec = { id: 'test-' + id, title: 'Тест · ' + qName(id), items: testsOf(id), groups: [], groupOf: null };
+      QS.mode = 'theory'; QS.scope = 'all'; QS.count = 9999;
+      quizEl().hidden = false; document.body.style.overflow = 'hidden'; return quizStart();
+    }
     if (act === 'thall') { ui.thAll = !ui.thAll; return rerender(); }
     if (act === 'know') { known[id] = !known[id]; if (!known[id]) delete known[id]; LS.set('syn2-known', known); t.setAttribute('aria-pressed', !!known[id]); const g = t.closest('.pgroup'); if (g) { const ch = $$('.pchip', g); $('small', g).textContent = `${ch.filter(c => known[c.dataset.id]).length} / ${ch.length}`; } return; }
     if (act === 'done') { done[id] = !done[id]; if (!done[id]) delete done[id]; LS.set('syn2-done', done); return rerender(); }
@@ -438,6 +453,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json').then(r => r.json()), fetch('theory.json').then(r => r.json()).catch(() => ({}))]).then(([d, t]) => { D = d; THEORY = t; index(); route(); })
+  Promise.all([fetch('data.json').then(r => r.json()), fetch('theory.json').then(r => r.json()).catch(() => ({})), fetch('tests.json').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();

@@ -255,3 +255,6 @@ details.gloss > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 @media (max-width: 600px) { .term { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 .card, .q-card { scroll-margin-top: calc(var(--sticky-top, 58px) + 10px); }
+.btn.qtest { width: 100%; justify-content: center; flex-wrap: wrap; margin-top: 12px; background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.btn.qtest small { font-weight: 600; opacity: .85; }
+.q-expl { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--surface2); line-height: 1.45; }
