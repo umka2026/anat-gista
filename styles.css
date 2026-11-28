@@ -258,3 +258,22 @@ details.gloss > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .btn.qtest { width: 100%; justify-content: center; flex-wrap: wrap; margin-top: 12px; background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 .btn.qtest small { font-weight: 600; opacity: .85; }
 .q-expl { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--surface2); line-height: 1.45; }
+/* skull bones theory: figure row, numbered legend, NB notes, tables */
+.th .figrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 10px; margin: 14px 0; }
+.th .figrow .fig { margin: 0; }
+.th h5.part { text-transform: none; letter-spacing: 0; color: var(--ink); font-size: 1rem; margin: 16px 0 6px; padding: 6px 10px; background: var(--surface2); border-radius: 8px; }
+.th ol.legend { list-style: none; padding: 0; margin: 0 0 6px; }
+.th ol.legend li { padding: 5px 0 5px 40px; position: relative; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.th ol.legend li:last-child { border-bottom: 0; }
+.th .ln { display: inline-block; min-width: 28px; padding: 1px 5px; margin-right: 8px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--line); font-weight: 800; font-size: .85rem; text-align: center; }
+.th ol.legend li .ln { position: absolute; left: 0; top: 5px; }
+.th .x2 { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.th p.nb { border-left: 4px solid var(--anat); background: var(--surface2); border-radius: 0 10px 10px 0; padding: 10px 14px; }
+.th .tbl { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
+.th .tbl table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: .9rem; table-layout: fixed; }
+.th .tbl td, .th .tbl th { word-break: normal; overflow-wrap: normal; hyphens: manual; }
+.th .tbl col.c1 { width: 19%; } .th .tbl col.c2, .th .tbl col.c3 { width: 16%; } .th .tbl col.c4 { width: 20%; }
+.th .tbl th, .th .tbl td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; }
+.th .tbl th { background: var(--surface2); }
+.th .tbl td i { display: block; color: var(--muted); font-size: .82rem; }
+.th .tbl tr.sub td { background: var(--surface2); font-weight: 800; text-align: center; }
