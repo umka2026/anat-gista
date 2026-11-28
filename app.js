@@ -89,11 +89,13 @@
     const img = LS.get('syn2-img-' + key, null), note = LS.get('syn2-note-' + key, '');
     return `<div class="slot" data-slot="${esc(key)}" data-label="${esc(label)}" data-notes="${opts.notes ? 1 : 0}">
       <div class="lbl"><span>${esc(label)}</span><span><label class="up">＋ ${img ? 'Заменить' : 'Добавить'} картинку<input type="file" accept="image/*" data-act="img"></label>${img ? ' <button class="del" data-act="delimg">Убрать</button>' : ''}</span></div>
-      ${img ? `<img src="${img}" alt="${esc(label)}">` : ''}
+      ${img ? `<img src="${img}" alt="${esc(label)}">` : opts.src ? `<img src="${esc(opts.src)}" alt="${esc(label)}" loading="lazy" onerror="this.remove()">` : ''}
       ${opts.notes ? `<textarea data-note="${esc(key)}" placeholder="${esc(opts.ph || 'Здесь будет ваша теория и конспект')}" aria-label="${esc(label)}">${esc(note)}</textarea>` : ''}
     </div>`;
   }
-  const theoryBlock = (id, open) => THEORY[id] ? `<details class="theory" ${open ? 'open' : ''}><summary>Теория <small>по методичке LechTeam</small></summary><div class="th">${THEORY[id]}</div></details>` : '';
+  const thHtml = v => typeof v === 'string' ? v : (v && v.html) || '';
+  const thSrc = v => esc((v && typeof v === 'object' && v.src) || 'по методичке LechTeam');
+  const theoryBlock = (id, open) => THEORY[id] ? `<details class="theory" ${open ? 'open' : ''}><summary>Теория <small>${thSrc(THEORY[id])}</small></summary><div class="th">${thHtml(THEORY[id])}</div></details>` : '';
   const qCard = (q, o = {}) => {
     const p = parts(q.text), cls = q.kind === 'h' ? 'h' : 'a';
     const label = (q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`) + (THEORY[q.id] ? ' · <span class="badge">есть теория</span>' : '');
@@ -101,7 +103,7 @@
       <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${theoryBlock(q.id, o.open)}</article>`;
   };
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
-      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата', { src: `s${s.n}.jpg` })}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <div class="big">${esc(e.title)}</div>
       <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
@@ -144,7 +146,7 @@
         <section class="col a"><div class="col-title">Анатомия</div>
           <div class="sec-title">Экзаменационные вопросы <small>${qs.length}</small></div>
           ${qs.length ? qs.map(q => qCard(q, { open: true })).join('') : none('По этой теме вопросов анатомии нет.')}
-          ${THEORY['unit:' + u.id] ? `<div class="card"><details class="theory" open><summary>Дополнительно <small>по методичке LechTeam</small></summary><div class="th">${THEORY['unit:' + u.id]}</div></details></div>` : ''}
+          ${THEORY['unit:' + u.id] ? `<div class="card"><details class="theory" open><summary>Дополнительно <small>${thSrc(THEORY['unit:' + u.id])}</small></summary><div class="th">${thHtml(THEORY['unit:' + u.id])}</div></details></div>` : ''}
           <div class="card"><div class="sec-title">Ваши заметки по анатомии</div>${slot('u-' + u.id + '-a', 'Конспект и картинки', { notes: true })}</div>
           <div class="sec-title">Обязательные рисунки <small>${u.draw.length}</small></div>
           ${u.draw.length ? u.draw.map(id => drawCard(items[id])).join('') : none('Для этой темы обязательных рисунков нет.')}
@@ -334,7 +336,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img');
+    const im = e.target.closest('.th img, .slot img');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
