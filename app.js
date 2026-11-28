@@ -118,7 +118,9 @@
   const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
   const qRow = (q, o = {}) => {
     const nt = (TESTS[q.id] || []).length;
-    return `<a class="qrow ${q.kind === 'h' ? 'h' : 'a'} ${known[q.id] ? 'known' : ''}" href="#q/${q.id}"><span class="qn">${q.n}</span><span class="qt">${esc(parts(q.text).head)}${o.sec ? `<small>${esc(q.sec.title)}</small>` : ''}</span><span class="qb">${THEORY[q.id] ? '<i class="b-th" title="Есть теория">теория</i>' : ''}${nt ? `<i class="b-t" title="Тест по вопросу">тест · ${nt}</i>` : ''}${known[q.id] ? '<i class="b-k" title="Отмечено «знаю»">✓</i>' : ''}</span></a>`;
+    const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    return `<a class="qrow ${q.kind === 'h' ? 'h' : 'a'} ${known[q.id] ? 'known' : ''}" href="#q/${q.id}"><span class="qn">${q.n}</span><span class="qt">${o.sec ? `<small>${esc(q.sec.title)}</small>` : ''}${esc(parts(q.text).head)}
+      <span class="qb">${THEORY[q.id] ? `<i class="b-th">${ic('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>')}Теория</i>` : '<i class="b-no">Только план ответа</i>'}${nt ? `<i class="b-t">${ic('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>')}Тест · ${nt}</i>` : ''}${known[q.id] ? '<i class="b-k">✓ Знаю</i>' : ''}</span></span></a>`;
   };
   const listOf = q => q.kind === 'h' ? D.histology : q.sec.items;
   function viewQuestion(q) {
@@ -233,21 +235,20 @@
     const nth = sec.items.filter(q => THEORY[q.id]).length;
     const side = `<nav class="secnav" aria-label="Разделы анатомии">${secs.map((s, i) => `<button data-act="sec" data-v="${i}" aria-current="${i === ui.sec && !ui.q}"><span>${esc(s.title)}</span><small>${s.items.length}</small></button>`).join('')}</nav>`;
     const pick = `<label class="secpick"><span class="sr">Раздел</span><select id="secsel">${secs.map((s, i) => `<option value="${i}" ${i === ui.sec ? 'selected' : ''}>${esc(s.title)} (${s.items.length})</option>`).join('')}</select></label>`;
-    return `<div class="listpage">${side}<div class="listmain">
+    return `<div class="listpage"><div class="listmain">
       <div class="lp-head"><div><div class="kicker a">Анатомия · экзаменационные вопросы</div><h1>${ui.q ? 'Поиск по всем вопросам' : esc(sec.title)}</h1>
-        ${ui.q ? '' : `<p class="sub">${sec.items.length} ${plural(sec.items.length, 'вопрос', 'вопроса', 'вопросов')}${nth ? `, теория есть к ${nth}` : ''}</p>`}</div>
-        <div class="lp-actions"><button class="btn" data-act="tabquiz" data-id="anatomy">Тест</button>${ui.q ? '' : `<a class="btn" href="#print/a/${ui.sec}">⎙ Раздел в PDF</a>`}</div></div>
-      <div class="lp-tools">${pick}${searchBox('Найти вопрос по словам')}</div>
+        ${ui.q ? '' : `<p class="sub">${sec.items.length} ${plural(sec.items.length, 'вопрос', 'вопроса', 'вопросов')}${nth ? ` · теория есть к ${nth}` : ''}</p>`}</div>
+        <div class="lp-actions"><button class="btn primary" data-act="tabquiz" data-id="anatomy">Пройти тест</button>${ui.q ? '' : `<a class="btn" href="#print/a/${ui.sec}">Скачать PDF</a>`}</div></div>
       <div class="qlist" id="list">${list.map(q => qRow(q, { sec: !!ui.q })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>
-    </div></div>`;
+    </div><aside class="side"><div class="searchwrap">${searchBox('Найти...')}</div>${pick}<div class="side-title">Разделы</div>${side}</aside></div>`;
   }
   function viewHistology() {
     const list = D.histology.filter(h => match(h.text));
-    return `<div class="listpage single"><div class="listmain">
+    return `<div class="listpage"><div class="listmain">
       <div class="lp-head"><div><div class="kicker h">Гистология · экзаменационные вопросы</div><h1>Вопросы по гистологии</h1><p class="sub">${D.histology.length} тем</p></div>
-        <div class="lp-actions"><button class="btn" data-act="tabquiz" data-id="histology">Тест</button><a class="btn" href="#print/h">⎙ Все темы в PDF</a></div></div>
-      <div class="lp-tools">${searchBox('Найти тему по словам')}</div>
-      <div class="qlist" id="list">${list.map(h => qRow(h)).join('') || '<div class="empty">Ничего не найдено.</div>'}</div></div></div>`;
+        <div class="lp-actions"><button class="btn primary" data-act="tabquiz" data-id="histology">Пройти тест</button><a class="btn" href="#print/h">Скачать PDF</a></div></div>
+      <div class="qlist" id="list">${list.map(h => qRow(h)).join('') || '<div class="empty">Ничего не найдено.</div>'}</div></div>
+      <aside class="side"><div class="searchwrap">${searchBox('Найти...')}</div></aside></div>`;
   }
   const blockChips = () => `<button class="fchip" data-act="blk" data-v="all" aria-pressed="${ui.blk === 'all'}">Все системы</button>` +
     D.blocks.map(b => `<button class="fchip" data-act="blk" data-v="${b.id}" aria-pressed="${ui.blk === b.id}">${esc(b.short)}</button>`).join('');
