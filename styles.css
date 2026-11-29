@@ -707,3 +707,8 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .r-exam p { margin: 0; line-height: 1.5; }
 .th p.nb { background: #e8f3f3; border-left: 4px solid #7fb6b6; padding: 8px 12px; border-radius: 8px; }
 .th mark { background: #cfe6e6; padding: 0 2px; border-radius: 3px; }
+.th table.tbl { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .9rem; display: block; overflow-x: auto; }
+.th table.tbl caption { text-align: left; font-weight: 700; padding: 4px 0; }
+.th table.tbl th, .th table.tbl td { border: 1px solid #cfd8e3; padding: 6px 8px; vertical-align: top; text-align: left; }
+.th table.tbl th { background: #eef3fb; }
+.th figure.fig.wide img { width: 100% !important; max-height: none; }
