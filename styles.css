@@ -712,3 +712,7 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .th table.tbl th, .th table.tbl td { border: 1px solid #cfd8e3; padding: 6px 8px; vertical-align: top; text-align: left; }
 .th table.tbl th { background: #eef3fb; }
 .th figure.fig.wide img { width: 100% !important; max-height: none; }
+
+.var-badge { display: inline-block; margin: 4px 0 12px; padding: 6px 14px; border-radius: 999px; background: #fff1e6; color: #b45309; border: 1px solid #f6c48f; font-weight: 700; font-size: .85rem; letter-spacing: .02em; }
+.var-chip { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fff1e6; color: #b45309; border: 1px solid #f6c48f; font-size: .72rem; font-weight: 700; }
+.extra-h { font-size: 1.1rem; margin: 26px 0 10px; color: #4b5563; }

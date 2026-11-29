@@ -176,8 +176,11 @@
     return `<article class="reader h"><div class="crumbs"><a href="#specimens">Практикум · Препараты</a></div>
       <h1 class="r-title"><span class="r-n">Препарат ${p.n}${p.dem ? ' (демонстрационный)' : ''}${exam ? ` · экзаменационный № ${exam.n}, атлас стр. ${esc(exam.atlas)}` : ''}</span>${esc(p.title)}</h1>
       <div class="r-actions">${nt ? `<button class="btn primary" data-act="qtest" data-id="pr-${p.n}">✓ Тест <small>${nt} ${plural(nt, 'вопрос', 'вопроса', 'вопросов')}</small></button>` : ''}${exam && (D.tap || []).some(t => t.id === exam.id) ? `<a class="btn" href="#tap/${exam.id}">🎯 Тыкалка</a>` : ''}<button class="btn" data-act="print">⎙ Распечатать / PDF</button>${exam ? knowBtn(exam.id) : ''}</div>
-      ${sheetOf('p', p.n) ? `<div class="sheets">${sheetHtml(sheetOf('p', p.n))}</div><div class="r-body solo"><section class="r-theory">` : `<div class="r-body solo"><section class="r-theory"><div class="stain"><b>Окраска:</b> ${esc(p.stain || '—')}</div><div class="th">${prakBody(p)}</div>
-      ${p.legend.length ? `<h4 class="lg-h">Обозначения</h4>${legList(p.legend)}` : ''}`}<p class="srcnote">Источник: методические указания кафедры гистологии (ПИМУ)</p></section></div>
+      ${p.var ? `<div class="var-badge">Вариатив · зачёт</div>` : ''}
+      <div class="r-body solo"><section class="r-theory"><div class="stain"><b>Окраска:</b> ${esc(p.stain || '—')}</div><div class="th">${prakBody(p)}</div>
+      ${p.legend.length ? `<h4 class="lg-h">Обозначения</h4>${legList(p.legend)}` : ''}<p class="srcnote">Источник: методические указания кафедры гистологии (ПИМУ)</p></section></div>
+      ${sheetOf('p', p.n) ? `<h2 class="extra-h">Дополнительно: как в конспекте</h2><div class="sheets">${sheetHtml(sheetOf('p', p.n))}</div>` : ''}
+      ${(p.extra || []).length ? `<h2 class="extra-h">Дополнительные картинки из конспекта</h2><div class="th extra-imgs">${p.extra.map(x => `<figure class="fig photo"><img src="${x[0]}" alt="" loading="lazy"><figcaption>${esc(x[1])}</figcaption></figure>`).join('')}</div>` : ''}
       ${exam ? slot('s' + exam.n, 'Своё фото') : ''}</article>`;
   }
   function viewSpec(sp) {
@@ -242,7 +245,7 @@
     pts.forEach(([p, c]) => { const i = document.createElement('i'); i.className = 'hot mark ' + c; i.style.left = p.x * 100 + '%'; i.style.top = p.y * 100 + '%'; box.appendChild(i); });
   }
   const prakRow = p => `<a class="qrow h" href="#pr/${p.n}"><span class="qn">${p.n}</span><span class="qt">${esc(p.title)}<span class="qb"><i class="b-th">Окраска: ${esc(p.stain)}</i>${p.legend.length ? `<i class="b-th">${p.legend.length} обозначений</i>` : ''}${(TESTS['pr-' + p.n] || []).length ? `<i class="b-t">Тест · ${TESTS['pr-' + p.n].length}</i>` : ''}${p.dem ? '<i class="b-no">демонстрационный</i>' : ''}</span></span></a>`;
-  const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><a class="big" href="#s/${s.id}">${esc(s.title)}</a>
+  const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><a class="big" href="#s/${s.id}">${esc(s.title)}</a>${s.prak && (prakOf(s.prak) || {}).var ? ' <span class="var-chip">вариатив · зачёт</span>' : ''}
       <div class="sub">Атлас, стр. ${esc(s.atlas)}${s.prak ? ' · <a class="okt" href="#s/${s.id}">описание с номерами →</a>' : ''}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${(s.photos || []).length ? `<div class="ref">${s.photos.map(f => `<img src="${f}" alt="${esc(s.title)}" loading="lazy">`).join('')}</div>` : ''}${slot('s' + s.n, (s.photos || []).length ? 'Своё фото' : 'Фото препарата')}</article>`;
   const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
       <a class="big" href="#em/${e.number}">${esc(e.title)}</a>${sheetOf('e', e.number) ? `<div class="sub"><a class="okt" href="#em/${e.number}">разбор как в методичке →</a></div>` : ''}
@@ -545,7 +548,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg, .sheet img');
+    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg, .sheet img, .extra-imgs img');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
@@ -668,6 +671,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1795977861').then(r => r.json()), fetch('theory.json?v=1795977861').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795977861').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1795979863').then(r => r.json()), fetch('theory.json?v=1795979863').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1795979863').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
