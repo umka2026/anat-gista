@@ -251,7 +251,7 @@
       <a class="big" href="#em/${e.number}">${esc(e.title)}</a>${sheetOf('e', e.number) ? `<div class="sub"><a class="okt" href="#em/${e.number}">разбор как в методичке →</a></div>` : ''}
       ${e.faculty ? `<div style="margin-top:4px"><span class="badge mute">${esc(e.faculty)}</span></div>` : ''}
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
-      ${!e.photo && sheetOf('e', e.number) ? `<div class="ref"><img src="${sheetImg(sheetOf('e', e.number))}" alt="${esc(e.title)}" loading="lazy"></div>` : ''}${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}
+      ${!e.photo && sheetOf('e', e.number) ? `<div class="ref"><img src="${sheetImg(sheetOf('e', e.number))}" alt="${esc(e.title)}" loading="lazy"></div>` : ''}${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}${e.legend ? `<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}` : ''}
       ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}</article>`;
   const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
       ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
@@ -671,6 +671,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1796011553').then(r => r.json()), fetch('theory.json?v=1796011553').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1796011553').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1796011829').then(r => r.json()), fetch('theory.json?v=1796011829').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1796011829').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
