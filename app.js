@@ -430,10 +430,10 @@
   }
   function buildToc() {
     const toc = $('#toc'); if (!toc) return;
-    let hs = $$('.r-theory .th h4, .r-theory .th h5:not(.part)');
+    let hs = $$('.r-theory .th h4, .r-theory .th h5:not(.part)').filter(h => !h.closest('details.more'));
     if (hs.length < 2) return;
     if (hs.length > 40 || hs.filter(h => h.tagName === 'H4').length >= 3) hs = hs.filter(h => h.tagName === 'H4');
-    hs = hs.filter(h => h.textContent.trim().length > 3);
+    hs = hs.filter(h => { const t = h.textContent.trim(); return t.length > 3 && !/:$/.test(t); });
     const nice = t => { t = t.replace(/\s*\[.*?\]\s*$/, '').trim(); return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; };
     $('ol', toc).innerHTML = hs.map((h, i) => { h.id = 'h' + i; return `<li class="${h.tagName === 'H5' ? 'sub' : ''}"><a href="#" data-act="toc" data-v="h${i}">${esc(nice(h.textContent))}</a></li>`; }).join('');
     toc.hidden = false;
@@ -671,6 +671,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1796103593').then(r => r.json()), fetch('theory.json?v=1796103593').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1796103593').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1796121030').then(r => r.json()), fetch('theory.json?v=1796121030').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1796121030').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
