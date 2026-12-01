@@ -751,3 +751,15 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .th details.more > summary { flex-wrap: nowrap; }
 .th details.more > summary .t { flex: 1 1 auto; min-width: 0; }
 .th details.more > summary .cnt, .th details.more > summary .var-chip { flex: none; }
+/* manual-style answers (respiratory) */
+.th figure.mfig { margin: 18px auto 22px; max-width: 760px; text-align: center; clear: both; }
+.th figure.mfig img { max-width: 100%; height: auto; cursor: zoom-in; border-radius: 8px; }
+.th figure.mfig figcaption { margin-top: 8px; font-size: .93rem; color: var(--muted, #5b6474); }
+.th figure.mfig figcaption span { display: block; }
+.th p.sub { margin: 16px 0 4px; }
+.th .callout { margin: 14px 0; padding: 12px 16px; border-left: 4px solid #e0a43a; background: #fff8ea; border-radius: 8px; }
+.th .callout p { margin: 6px 0 0; }
+.th table.mtab { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.th table.mtab th, .th table.mtab td { border: 1px solid var(--line, #e3e8ef); padding: 8px 10px; vertical-align: top; }
+.th table.mtab th { background: var(--surface2, #f3f6fa); }
+.th p.srcnote { font-size: .9rem; color: var(--muted, #6b7689); }
