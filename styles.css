@@ -769,3 +769,6 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .th .dfig.solo.many { max-width: 900px; }
 .th .dfig.solo.many .dimg img { max-height: 340px; }
 .th figure.mfig img { max-height: 480px; width: auto; }
+.th li.sub { margin-left: 1.4em; list-style: circle; }
+.th .docflow .leg p.cap { font-weight: 700; }
+.th li.sub { color: inherit; } .th li.sub * { color: inherit; } .th li.sub i { color: var(--muted, #6b7689); }
