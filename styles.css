@@ -763,3 +763,9 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .th table.mtab th, .th table.mtab td { border: 1px solid var(--line, #e3e8ef); padding: 8px 10px; vertical-align: top; }
 .th table.mtab th { background: var(--surface2, #f3f6fa); }
 .th p.srcnote { font-size: .9rem; color: var(--muted, #6b7689); }
+/* do not upscale small pictures; keep them at a comfortable size */
+.th .dfig .dimg img { width: auto !important; max-width: 100%; max-height: 460px; margin: 0 auto; object-fit: contain; }
+.th .dfig.solo { max-width: 640px; padding: 10px; }
+.th .dfig.solo.many { max-width: 900px; }
+.th .dfig.solo.many .dimg img { max-height: 340px; }
+.th figure.mfig img { max-height: 480px; width: auto; }
