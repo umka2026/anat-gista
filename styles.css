@@ -772,3 +772,4 @@ details.src img.leg { display: block; max-width: 100%; margin-top: 8px; border-r
 .th li.sub { margin-left: 1.4em; list-style: circle; }
 .th .docflow .leg p.cap { font-weight: 700; }
 .th li.sub { color: inherit; } .th li.sub * { color: inherit; } .th li.sub i { color: var(--muted, #6b7689); }
+.th table.mtab i, .th table.mtab b { display: inline !important; font-size: inherit; }
