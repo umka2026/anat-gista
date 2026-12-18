@@ -254,7 +254,7 @@
       ${!e.photo && sheetOf('e', e.number) ? `<div class="ref"><img src="${sheetImg(sheetOf('e', e.number))}" alt="${esc(e.title)}" loading="lazy"></div>` : ''}${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}${e.legend ? `<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}` : ''}
       ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}</article>`;
   const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
-      ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
+      ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${(d.ref || []).length ? `<div class="dref">${d.ref.map(r => `<figure><img src="${r.src}" alt="${esc(r.cap)}" loading="lazy"><figcaption>${esc(r.cap)}</figcaption></figure>`).join('')}</div>` : ''}${(d.refExtra || []).length ? `<details class="src"><summary>Ещё схемы (${d.refExtra.length})</summary><div class="dref">${d.refExtra.map(r => `<figure><img src="${r.src}" alt="${esc(r.cap)}" loading="lazy"><figcaption>${esc(r.cap)}</figcaption></figure>`).join('')}</div></details>` : ''}${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
   const pChips = (ids) => ids.map(id => `<button class="pchip" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">${esc(items[id].text)}</button>`).join('');
   function pGroups(ids, openAll) {
     const by = {}; ids.forEach(id => (by[items[id].sec.section] ??= []).push(id));
@@ -548,7 +548,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, img.leg, .sheet img, .extra-imgs img');
+    const im = e.target.closest('.th img, .slot img, .q-img img, .ref img, .dref img, img.leg, .sheet img, .extra-imgs img');
     if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
     if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
@@ -671,6 +671,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1796187108').then(r => r.json()), fetch('theory.json?v=1796187108').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1796187108').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1797588179').then(r => r.json()), fetch('theory.json?v=1797588179').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1797588179').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
