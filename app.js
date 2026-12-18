@@ -193,6 +193,17 @@
       ${sim ? `<p class="r-empty">Описание с номерами есть у похожего препарата: <a href="#pr/${sim.n}">Препарат ${sim.n}. ${esc(sim.title)}</a></p>` : '<p class="r-empty">Описания с номерами к этому препарату пока нет — пришлите методичку или скриншоты.</p>'}
       ${slot('s' + sp.n, 'Фото препарата')}</article>`;
   }
+  function viewDraw(d) {
+    const fig = r => `<figure><img src="${r.src}" alt="${esc(r.cap)}"><figcaption>${esc(r.cap)}</figcaption></figure>`;
+    const ex = THEORY['draw:' + d.id];
+    return `<article class="reader a"><div class="crumbs"><a href="#drawings">Практикум · Обязательные рисунки</a></div>
+      <h1 class="r-title"><span class="r-n">Обязательный рисунок № ${d.n}</span>${esc(d.title)}</h1>
+      <div class="r-actions"><button class="btn" data-act="print">⎙ Распечатать / PDF</button>${knowBtn(d.id)}</div>
+      ${(d.ref || []).length ? `<div class="dref big">${d.ref.map(fig).join('')}</div>` : ''}
+      ${ex ? `<div class="th">${thHtml(ex)}</div>` : '<p class="r-empty">Разбор этого рисунка пока не добавлен.</p>'}
+      ${(d.refExtra || []).length ? `<details class="more"><summary><span class="t">Дополнительные схемы</span><span class="cnt">${d.refExtra.length}</span></summary><div class="dref big">${d.refExtra.map(fig).join('')}</div></details>` : ''}
+      ${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
+  }
   function viewEm(e) {
     const sh = sheetOf('e', e.number);
     return `<article class="reader h"><div class="crumbs"><a href="#electrons">Практикум · Электронограммы</a></div>
@@ -253,7 +264,7 @@
       ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
       ${!e.photo && sheetOf('e', e.number) ? `<div class="ref"><img src="${sheetImg(sheetOf('e', e.number))}" alt="${esc(e.title)}" loading="lazy"></div>` : ''}${e.photo ? `<div class="ref"><img src="${e.photo}" alt="${esc(e.title)}" loading="lazy"></div>${e.leg ? `<details class="src" open><summary>Обозначения</summary>${legList(e.leg)}</details>` : ''}${e.how ? `<details class="src"><summary>Как найти на снимке</summary><p class="how">${esc(e.how)}</p></details>` : ''}${e.legend ? `<details class="src"><summary>Оригинальная подпись</summary><img class="leg" src="${e.legend}" alt="Расшифровка" loading="lazy"></details>` : ''}` : ''}
       ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}</article>`;
-  const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
+  const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><a class="big" href="#dr/${d.n}">${esc(d.title)}</a>${THEORY['draw:' + d.id] ? `<div class="sub"><a class="okt" href="#dr/${d.n}">разбор: как нарисовать и объяснить →</a></div>` : ''}
       ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${(d.ref || []).length ? `<div class="dref">${d.ref.map(r => `<figure><img src="${r.src}" alt="${esc(r.cap)}" loading="lazy"><figcaption>${esc(r.cap)}</figcaption></figure>`).join('')}</div>` : ''}${(d.refExtra || []).length ? `<details class="src"><summary>Ещё схемы (${d.refExtra.length})</summary><div class="dref">${d.refExtra.map(r => `<figure><img src="${r.src}" alt="${esc(r.cap)}" loading="lazy"><figcaption>${esc(r.cap)}</figcaption></figure>`).join('')}</div></details>` : ''}${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
   const pChips = (ids) => ids.map(id => `<button class="pchip" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">${esc(items[id].text)}</button>`).join('');
   function pGroups(ids, openAll) {
@@ -390,6 +401,10 @@
     } else if (h.startsWith('pr/')) {
       const p = prakOf(+h.slice(3)); const ex = p && D.specimens.find(s => s.prak === p.n);
       if (p) { html = viewPrak(p, ex); tab = 'specimens'; } else { html = viewSpecimens(); tab = 'specimens'; }
+    } else if (h.startsWith('dr/')) {
+      const d = D.drawings.find(x => x.n === +h.slice(3));
+      if (d) html = viewDraw(d); else html = viewDrawings();
+      tab = 'drawings';
     } else if (h.startsWith('em/')) {
       const e = items['e' + h.slice(3)];
       if (e && e.kind === 'e') html = viewEm(e); else html = viewElectrons();
@@ -671,6 +686,6 @@
   }, true);
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  Promise.all([fetch('data.json?v=1797588179').then(r => r.json()), fetch('theory.json?v=1797588179').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1797588179').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
+  Promise.all([fetch('data.json?v=1797589578').then(r => r.json()), fetch('theory.json?v=1797589578').then(r => r.json()).catch(() => ({})), fetch('tests.json?v=1797589578').then(r => r.json()).catch(() => ({}))]).then(([d, t, ts]) => { D = d; THEORY = t; TESTS = ts; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
